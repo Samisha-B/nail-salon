@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `npm run preview` (local Workers runtime). Never commit .dev.vars
+DATABASE_URL=postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres
