@@ -177,6 +177,14 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
   const canSubmit = svcIds.length > 0 && Boolean(startAt) && name.trim().length >= 2 && phone.trim().length >= 8 && (!siteKey || Boolean(token)) && !submitting;
+  const missing =
+    svcIds.length === 0 ? "choose a service"
+    : !date ? "pick a date"
+    : !startAt ? "choose a time"
+    : name.trim().length < 2 ? "enter your name"
+    : phone.trim().length < 8 ? "enter your phone number"
+    : siteKey && !token ? "complete the security check"
+    : "";
 
   return (
     <div className="space-y-14">
@@ -312,6 +320,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
               <button type="submit" disabled={!canSubmit} className={primary}>
                 {submitting ? "Holding..." : "Hold my time"}
               </button>
+              {missing && !submitting && <p className="mt-3 text-xs text-plum/70">Next step: {missing}.</p>}
             </div>
             <p className="text-xs text-plum/60">Your time is held for 10 minutes. We only use your details for this booking.</p>
           </form>

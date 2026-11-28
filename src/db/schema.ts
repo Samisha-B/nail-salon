@@ -59,6 +59,10 @@ export const bookings = pgTable("bookings", {
   depositPaise: integer("deposit_paise").notNull(),
   source: text("source").notNull().default("web"),
   notes: text("notes"),
+  manageToken: text("manage_token").unique(),
+  cancelledAt: ts("cancelled_at"),
+  cancelledBy: text("cancelled_by"),
+  cancelReason: text("cancel_reason"),
   createdAt: created(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [index("bookings_start_idx").on(t.startAt)]);
@@ -81,6 +85,8 @@ export const payments = pgTable("payments", {
   amountPaise: integer("amount_paise").notNull(),
   status: text("status").notNull().default("created"),
   refundedPaise: integer("refunded_paise").notNull().default(0),
+  razorpayRefundId: text("razorpay_refund_id").unique(),
+  refundStatus: text("refund_status"),
   lastEventId: text("last_event_id"),
   createdAt: created(),
 });
