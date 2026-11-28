@@ -9,7 +9,7 @@ type AddOn = { id: number; name: string; pricePaise: number; durationMin: number
 type Slot = { startAt: string; label: string };
 type Quote = { totalPaise: number; depositPaise: number; serviceMin: number; bufferMin: number };
 type Hold = { bookingId: string; manageToken: string; startAt: string; holdExpiresAt: string; quote: Quote };
-type Props = { groups: Group[]; addOns: AddOn[]; siteKey: string; minDate: string; maxDate: string; whatsappHref: string };
+type Props = { groups: Group[]; addOns: AddOn[]; siteKey: string; minDate: string; maxDate: string; whatsappHref: string; initialServiceId?: number };
 type Pay = "idle" | "opening" | "verifying" | "paid" | "pending" | "refunded";
 type RzResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type RzInstance = { open: () => void; on: (event: string, cb: (r: unknown) => void) => void };
@@ -28,6 +28,7 @@ declare global {
 const input = "mt-1 w-full rounded-lg border border-mauve/60 bg-white px-3 py-2 text-sm";
 const primary = "rounded-full bg-plum px-8 py-3 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-petal hover:text-plum disabled:cursor-not-allowed disabled:opacity-40";
 const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function loadCheckout(): Promise<boolean> {
   if (window.Razorpay) return Promise.resolve(true);
@@ -41,8 +42,8 @@ function loadCheckout(): Promise<boolean> {
   });
 }
 
-export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate, whatsappHref }: Props) {
-  const [svcIds, setSvcIds] = useState<number[]>([]);
+export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate, whatsappHref, initialServiceId }: Props) {
+  const [svcIds, setSvcIds] = useState<number[]>(initialServiceId ? [initialServiceId] : []);
   const [addIds, setAddIds] = useState<number[]>([]);
   const [date, setDate] = useState("");
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -275,13 +276,15 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const ss = String(secondsLeft % 60).padStart(2, "0");
   const when = hold ? new Date(hold.startAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" }) : "";
   const managePath = hold ? `/booking/${hold.manageToken}` : "";
-  const canSubmit = svcIds.length > 0 && Boolean(startAt) && name.trim().length >= 2 && phone.trim().length >= 8 && (!siteKey || Boolean(token)) && !submitting;
+  const emailOk = EMAIL_RE.test(email.trim());
+  const canSubmit = svcIds.length > 0 && Boolean(startAt) && name.trim().length >= 2 && phone.trim().length >= 8 && emailOk && (!siteKey || Boolean(token)) && !submitting;
   const missing =
     svcIds.length === 0 ? "choose a service"
     : !date ? "pick a date"
     : !startAt ? "choose a time"
     : name.trim().length < 2 ? "enter your name"
     : phone.trim().length < 8 ? "enter your phone number"
+    : !emailOk ? "enter your email"
     : siteKey && !token ? "complete the security check"
     : "";
   const busy = pay === "verifying" || pay === "paid";
@@ -295,6 +298,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
               <p className="eyebrow text-mauve">Booking confirmed</p>
               <p className="mt-3 font-serif text-3xl text-plum">{when}</p>
               <p className="mt-3 text-plum/75">Thank you, {name.trim().split(" ")[0]}. Your deposit of {inr(hold.quote.depositPaise)} is received. The remaining balance is due at your appointment.</p>
+              <p className="mt-3 text-sm text-plum/70">A confirmation with a calendar file is on its way to {email.trim()}.</p>
               <p className="mt-4 text-sm text-plum/70">
                 Save this private link to view or cancel your booking: <a href={managePath} className="underline decoration-gold underline-offset-4">your booking page</a>. Please do not share it.
               </p>
@@ -438,8 +442,9 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
               <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" required maxLength={20} className={input} />
             </label>
             <label className="text-xs">
-              Email (optional)
-              <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" maxLength={120} className={input} />
+              Email
+              <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" required maxLength={120} className={input} />
+              <span className="mt-1 block text-plum/60">Your confirmation and calendar invite are sent here.</span>
             </label>
             <label className="text-xs">
               Notes or design ideas (optional)
