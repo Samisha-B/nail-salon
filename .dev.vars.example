@@ -8,3 +8,5 @@ RAZORPAY_WEBHOOK_SECRET=
 TELEGRAM_BOT_TOKEN=
 RESEND_API_KEY=
 ALERT_FROM_EMAIL=
+# Public site address, used for the private booking link in client emails (no trailing slash).
+SITE_URL=http://localhost:3000

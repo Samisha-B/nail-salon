@@ -11,6 +11,7 @@ import { issueRefund } from "@/lib/payments/settle";
 import { BookingError } from "@/lib/booking/load";
 import { SlotTakenError } from "@/lib/booking/hold";
 import { createManualBooking, rescheduleBooking, setBookingStatus } from "@/lib/booking/admin-ops";
+import { notifyClient } from "@/lib/notify/client";
 
 // Both actions finish by redirecting back to the list with a short message code, so a failed
 // refund shows a friendly notice instead of an error page.
@@ -22,7 +23,10 @@ export async function ownerCancel(formData: FormData) {
   try {
     const r = await cancelBooking(db, { bookingId, actor: "owner", reason: "Cancelled by salon" }, issueRefund);
     await audit(db, admin.id, "cancel", "booking", bookingId, r);
-    if (r.kind === "cancelled") msg = r.refundPaise === 0 ? "cancelled_no_refund" : r.refundOk ? "cancelled" : "cancelled_refund_failed";
+    if (r.kind === "cancelled") {
+      msg = r.refundPaise === 0 ? "cancelled_no_refund" : r.refundOk ? "cancelled" : "cancelled_refund_failed";
+      await notifyClient(db, "cancelled_by_salon", bookingId, { refundPaise: r.refundPaise, refundOk: r.refundOk });
+    }
     if (r.kind === "already") msg = "already_cancelled";
   } finally {
     await close();
@@ -89,6 +93,7 @@ export async function reschedule(formData: FormData) {
       const r = await rescheduleBooking(db, bookingId, toIst(when.data));
       await audit(db, admin.id, "reschedule", "booking", bookingId, r);
       msg = "rescheduled";
+      await notifyClient(db, "rescheduled", bookingId);
     } catch (e) {
       if (e instanceof SlotTakenError) msg = "slot_taken";
       else if (!(e instanceof BookingError)) throw e;

@@ -5,6 +5,7 @@ import { readEnv } from "@/lib/env";
 import { getAllSettings } from "@/lib/settings";
 import { buildAlert, type AlertKind } from "@/lib/notify/message";
 import { sendAlert } from "@/lib/notify/send";
+import { notifyClient } from "@/lib/notify/client";
 
 type Db = ReturnType<typeof getDb>["db"];
 
@@ -12,6 +13,7 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : unde
 
 // Tells the owner about a booking event. Settings (chat id, owner email) come from admin Settings;
 // secrets (bot token, Resend key) come from the environment. Never throws.
+// The client is emailed at the same moments (booking confirmed, client cancelled).
 export async function notifyOwner(
   db: Db,
   kind: AlertKind,
@@ -50,4 +52,7 @@ export async function notifyOwner(
   } catch (e) {
     console.error("owner alert error", e);
   }
+
+  if (kind === "booking_confirmed") await notifyClient(db, "confirmed", bookingId);
+  if (kind === "client_cancelled") await notifyClient(db, "cancelled", bookingId, extra);
 }
