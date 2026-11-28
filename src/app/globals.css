@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
+/* Brand palette (Jia's Nailroom brand board): Petal Moon, Velvet Plum, Ivoria, Dusty Mauve, plus the gold of the logo ribbon.
+   "night" is an alias of Velvet Plum so every dark surface on the site uses the brand plum, not an extra colour. */
 @theme inline {
   --color-petal: #bfa2dc;
   --color-plum: #4a355b;
   --color-ivoria: #fffcf4;
   --color-mauve: #c9a8b8;
   --color-gold: #c8a96a;
-  --color-night: #22112f;
+  --color-night: #4a355b;
   --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
