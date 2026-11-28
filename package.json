@@ -1,15 +1,16 @@
 {
   "name": "nail-salon",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "test": "tsx src/lib/booking/slots.test.ts && tsx src/lib/booking/phone.test.ts && tsx src/lib/payments/payments.test.ts && tsx src/lib/payments/events.test.ts",
+    "test": "tsx src/lib/booking/slots.test.ts && tsx src/lib/booking/phone.test.ts && tsx src/lib/payments/payments.test.ts && tsx src/lib/payments/events.test.ts && tsx src/lib/payments/plan.test.ts",
     "test:hold": "tsx scripts/hold-race.ts",
     "test:pay": "tsx scripts/payment-confirm.ts",
+    "test:cancel": "tsx scripts/cancel-test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
