@@ -1,6 +1,7 @@
 import { asc, gte } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { getAllSettings } from "@/lib/settings";
+import { seoPaths } from "@/lib/seo-paths";
 import { blockedDates, businessHours, seoPages } from "@/db/schema";
 import {
   addBlockedDate,
@@ -9,7 +10,6 @@ import {
   saveContact,
   saveHours,
   saveSeo,
-  seoPaths,
 } from "./actions";
 
 export const dynamic = "force-dynamic";

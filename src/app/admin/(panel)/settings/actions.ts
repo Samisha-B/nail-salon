@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { audit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
+import { seoPaths } from "@/lib/seo-paths";
 import { blockedDates, businessHours, seoPages } from "@/db/schema";
 
 const txt = (max: number) => z.string().trim().max(max);
@@ -147,8 +148,6 @@ export async function deleteBlockedDate(formData: FormData) {
   }
   revalidatePath("/admin/settings");
 }
-
-export const seoPaths = ["/", "/services", "/contact"] as const;
 
 export async function saveSeo(formData: FormData) {
   const admin = await requireAdmin();
