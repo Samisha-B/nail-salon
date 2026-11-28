@@ -12,6 +12,7 @@
     "test:pay": "tsx scripts/payment-confirm.ts",
     "test:cancel": "tsx scripts/cancel-test.ts",
     "test:alert": "tsx scripts/alert-test.ts",
+    "test:reschedule": "tsx scripts/reschedule-test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
