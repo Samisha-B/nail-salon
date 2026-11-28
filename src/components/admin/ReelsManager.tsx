@@ -87,8 +87,8 @@ function Thumb({ reel, active, onEnter, onLeave, onToggle }: { reel: ReelItem; a
         <video ref={video} src={`${reel.videoUrl}#t=0.1`} preload="metadata" muted loop playsInline onPlaying={() => setPlaying(true)} onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-xs text-[#FFFCF4]/90">
-          <span className="font-serif text-xl">{reel.externalLink ? "Instagram" : "Reel"}</span>
-          {failed && <span>Video unavailable</span>}
+          <span className="font-serif text-xl">{reel.externalLink ? "Instagram link" : "Reel"}</span>
+          <span>{failed ? "Video unavailable" : "No cover image yet. Add one with Edit."}</span>
         </span>
       )}
 
@@ -158,7 +158,7 @@ export default function ReelsManager({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
           <h1 className="font-serif text-3xl">Reels</h1>
-          <p className="mt-1 text-sm opacity-75">Short videos and Instagram links shown on the website. Hover over a reel to preview it, or tap it on a phone.</p>
+          <p className="mt-1 text-sm opacity-75">Short videos and Instagram links shown on the website. Hover over a reel to preview it, or tap it on a phone. Instagram links need a cover image, because Instagram does not share thumbnails.</p>
         </div>
         <button type="button" onClick={() => open({ type: "add" })} className={primary}>+ Add reel</button>
       </div>
@@ -194,6 +194,7 @@ export default function ReelsManager({
                 <div className="mt-2 flex flex-wrap gap-1">
                   <span className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${r.active ? "bg-green-100 text-green-900" : "bg-[#C9A8B8]/40"}`}>{r.active ? "Shown" : "Hidden"}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${r.consent ? "bg-[#BFA2DC]/40" : "bg-amber-100 text-amber-900"}`}>{r.consent ? "Consent" : "No consent"}</span>
+                  {!r.posterUrl && !r.videoUrl && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-900">No cover</span>}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" onClick={() => open({ type: "preview", reel: r })} className={outline}>Preview</button>
@@ -211,7 +212,7 @@ export default function ReelsManager({
           <ActionForm action={addAction} className="grid gap-3 sm:grid-cols-2" successText="Reel saved." onSuccess={close}>
             <p className="text-xs opacity-70 sm:col-span-2">Upload a short video (MP4, WebM or MOV, up to 30 MB), or paste an Instagram link instead. Wait for &ldquo;Uploaded&rdquo; before saving.</p>
             <UploadField name="videoUrl" bucket="reels" accept="video/mp4,video/webm,video/quicktime" label="Video" />
-            <UploadField name="posterUrl" bucket="reels" accept="image/jpeg,image/png,image/webp" label="Cover image (recommended, vertical 9:16)" />
+            <UploadField name="posterUrl" bucket="reels" accept="image/jpeg,image/png,image/webp" label="Cover image (needed for Instagram links, vertical 9:16 works best)" />
             <label className="text-xs sm:col-span-2">Or Instagram link<input name="externalLink" placeholder="https://www.instagram.com/reel/..." className={input} /></label>
             <label className="text-xs sm:col-span-2">Caption<input name="caption" className={input} /></label>
             <label className="text-xs">Client Instagram handle (optional)<input name="clientHandle" placeholder="@name" className={input} /></label>
@@ -231,7 +232,13 @@ export default function ReelsManager({
             {mode.reel.videoUrl ? (
               <video src={mode.reel.videoUrl} poster={mode.reel.posterUrl ?? undefined} controls autoPlay muted playsInline className="mx-auto max-h-[65vh] w-auto rounded-xl bg-[#4A355B]" />
             ) : mode.reel.externalLink ? (
-              <a href={mode.reel.externalLink} target="_blank" rel="noreferrer" className="break-all text-sm underline">{mode.reel.externalLink}</a>
+              <div className="space-y-3">
+                {mode.reel.posterUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={mode.reel.posterUrl} alt="" className="mx-auto max-h-[55vh] w-auto rounded-xl object-contain" />
+                )}
+                <a href={mode.reel.externalLink} target="_blank" rel="noreferrer" className="block break-all text-sm underline">{mode.reel.externalLink}</a>
+              </div>
             ) : (
               <p className="text-sm opacity-70">This reel has no video or link.</p>
             )}
@@ -244,6 +251,17 @@ export default function ReelsManager({
         {mode?.type === "edit" && (
           <ActionForm action={updateAction} className="grid gap-3 sm:grid-cols-2" successText="Changes saved." onSuccess={close}>
             <input type="hidden" name="id" value={mode.reel.id} />
+            <div className="flex items-start gap-3 sm:col-span-2">
+              {mode.reel.posterUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mode.reel.posterUrl} alt="Current cover image" className="h-28 w-16 shrink-0 rounded-lg object-cover" />
+              ) : (
+                <span className="flex h-28 w-16 shrink-0 items-center justify-center rounded-lg bg-[#4A355B] px-1 text-center text-[10px] text-[#FFFCF4]">No cover</span>
+              )}
+              <div className="min-w-0 flex-1">
+                <UploadField name="posterUrl" bucket="reels" accept="image/jpeg,image/png,image/webp" label={mode.reel.posterUrl ? "Replace the cover image (optional)" : "Add a cover image (vertical 9:16 works best)"} />
+              </div>
+            </div>
             <label className="text-xs sm:col-span-2">Caption<input name="caption" defaultValue={mode.reel.caption ?? ""} className={input} /></label>
             <label className="text-xs">Client handle<input name="clientHandle" defaultValue={mode.reel.clientHandle ?? ""} className={input} /></label>
             <label className="text-xs">Order<input name="sortOrder" type="number" min="0" defaultValue={mode.reel.sortOrder} className={input} /></label>

@@ -64,13 +64,30 @@ export async function updateReel(formData: FormData) {
   const { id, ...rest } = parsed.data;
   const consent = formData.get("consent") === "on";
   const active = formData.get("active") === "on" && consent;
+
+  // Optional: a new cover image. Left empty, the existing cover is kept.
+  const posterUrl = String(formData.get("posterUrl") ?? "");
+  if (posterUrl && !pathFromUrl(posterUrl, "reels")) throw new Error("Invalid cover image");
+
   const values = { ...rest, consent, active };
   const { db, close } = getDb();
+  let oldPoster: string | null = null;
   try {
-    await db.update(reels).set(values).where(eq(reels.id, id));
-    await audit(db, admin.id, "update", "reel", id, values);
+    if (posterUrl) {
+      const rows = await db.select({ posterUrl: reels.posterUrl }).from(reels).where(eq(reels.id, id)).limit(1);
+      oldPoster = rows[0]?.posterUrl ?? null;
+    }
+    await db.update(reels).set(posterUrl ? { ...values, posterUrl } : values).where(eq(reels.id, id));
+    await audit(db, admin.id, "update", "reel", id, posterUrl ? { ...values, posterUrl } : values);
   } finally {
     await close();
+  }
+  if (oldPoster && oldPoster !== posterUrl) {
+    try {
+      await removeObject(oldPoster, "reels");
+    } catch {
+      // the row is updated; a stray file is harmless
+    }
   }
   refresh();
 }
