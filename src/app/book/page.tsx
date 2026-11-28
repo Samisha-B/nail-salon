@@ -13,11 +13,14 @@ export const metadata: Metadata = {
   description: "Choose your services, pick a time and reserve your slot at Jia's Nailroom, Amritsar.",
 };
 
-export default async function BookPage() {
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+  const { service } = await searchParams;
   const { menu, info } = await getServicesData();
   const wa = waLink(info.whatsapp, `Hi ${info.name}! I'd like to book an appointment.`);
   const enabled = readEnv("ONLINE_BOOKING_ENABLED") === "true";
   const now = Date.now();
+  const wanted = Number(service);
+  const initialServiceId = Number.isInteger(wanted) && menu.groups.some((g) => g.items.some((s) => s.id === wanted)) ? wanted : undefined;
 
   return (
     <section className="mx-auto max-w-4xl px-5 pb-24 pt-32">
@@ -47,6 +50,7 @@ export default async function BookPage() {
             minDate={istToday(now)}
             maxDate={istToday(now + BOOKING.maxAdvanceDays * 86_400_000)}
             whatsappHref={wa}
+            initialServiceId={initialServiceId}
           />
         </div>
       )}

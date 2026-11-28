@@ -18,7 +18,7 @@ export const holdInput = z.object({
   startAt: z.iso.datetime(),
   name: z.string().trim().min(2, "Please enter your name").max(80),
   phone: z.string().trim().min(8, "Please enter a valid phone number").max(20),
-  email: z.union([z.literal(""), z.string().trim().email("Please enter a valid email").max(120)]).default(""),
+  email: z.string().trim().min(1, "Please enter your email").email("Please enter a valid email").max(120),
   notes: z.string().trim().max(300).default(""),
 });
 export type HoldInput = z.infer<typeof holdInput>;

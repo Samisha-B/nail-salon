@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import GalleryCarousel from "@/components/gallery/GalleryCarousel";
 import { getGalleryData } from "@/lib/content-pages";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   description: "Nail art, gel, extensions and manicures by Jia's Nailroom in Amritsar.",
 };
 
-const pill = "rounded-full border border-gold/60 px-4 py-2 text-xs uppercase tracking-[0.18em] transition";
+const pill = "rounded-full border border-gold/60 px-4 py-2 text-xs uppercase tracking-[0.18em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum";
 
 export default async function GalleryPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
   const { cat } = await searchParams;
@@ -38,14 +39,7 @@ export default async function GalleryPage({ searchParams }: { searchParams: Prom
       {shown.length === 0 ? (
         <p className="mt-12 text-plum/70">New work is on its way. Follow us on Instagram to see the latest sets.</p>
       ) : (
-        <ul className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
-          {shown.map((g) => (
-            <li key={g.id} className="relative aspect-[4/5] overflow-hidden rounded-2xl ring-1 ring-gold/40">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={g.url} alt={g.alt} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-            </li>
-          ))}
-        </ul>
+        <GalleryCarousel key={cat ?? "all"} items={shown.map((g) => ({ id: g.id, url: g.url, alt: g.alt }))} />
       )}
     </section>
   );
