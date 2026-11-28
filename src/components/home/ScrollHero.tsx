@@ -13,18 +13,22 @@ gsap.registerPlugin(ScrollTrigger);
 const VIDEO_SRC = "/videos/selected-work.mp4";
 const POSTER_SRC = "/videos/selected-work-poster.jpg";
 
-// Start position (x in vw, y in vh), start depth z, rotation r, width w in vw, blur px.
-// Exit: ex/ey are where the card ends up (far outside the screen), zEnd its final depth (must stay below
-// the 1100px perspective), rEnd its final rotation, d how much of the scroll it uses (smaller = passes sooner).
+const PERSPECTIVE = 1100;
+
+// Each card sits at a fixed spot (x in vw, y in vh from the centre) and travels only along the depth axis,
+// from z (far away) to zEnd (almost at the camera). Perspective does the rest: the closer a card gets, the
+// bigger it grows and the further it is pushed out from the centre, so it sweeps past the viewer like
+// walking forward through the space. r/rEnd tilt, w is the width in vw, blur clears as the card nears.
+// at/d: when the card starts and how much of the scroll it uses, so cards move at different speeds.
 const slots = [
-  { x: -36, y: -22, z: -500, r: -7, w: 15, blur: 5, ex: -95, ey: -48, zEnd: 520, rEnd: -14, d: 1 },
-  { x: 34, y: -26, z: -350, r: 6, w: 17, blur: 4, ex: 88, ey: -70, zEnd: 640, rEnd: 12, d: 0.92 },
-  { x: -30, y: 24, z: -150, r: 5, w: 19, blur: 2, ex: -80, ey: 75, zEnd: 700, rEnd: 11, d: 0.8 },
-  { x: 30, y: 22, z: -250, r: -5, w: 16, blur: 3, ex: 100, ey: 52, zEnd: 600, rEnd: -10, d: 1 },
-  { x: -12, y: -34, z: -700, r: 3, w: 12, blur: 7, ex: -40, ey: -95, zEnd: 400, rEnd: 8, d: 1 },
-  { x: 14, y: 34, z: -650, r: -4, w: 13, blur: 6, ex: 46, ey: 98, zEnd: 450, rEnd: -9, d: 1 },
-  { x: -44, y: 2, z: 0, r: -4, w: 22, blur: 0, ex: -120, ey: -8, zEnd: 780, rEnd: -12, d: 0.7 },
-  { x: 44, y: 4, z: 60, r: 5, w: 24, blur: 0, ex: 125, ey: 14, zEnd: 820, rEnd: 13, d: 0.75 },
+  { x: -34, y: -8, z: -600, zEnd: 780, r: -4, rEnd: -7, w: 17, blur: 5, at: 0, d: 1 },
+  { x: 36, y: 12, z: -450, zEnd: 800, r: 5, rEnd: 8, w: 19, blur: 4, at: 0, d: 0.95 },
+  { x: -22, y: 26, z: -900, zEnd: 880, r: 3, rEnd: 5, w: 13, blur: 7, at: 0.05, d: 0.95 },
+  { x: 24, y: -28, z: -800, zEnd: 900, r: -3, rEnd: -6, w: 14, blur: 6, at: 0.1, d: 0.9 },
+  { x: -42, y: 20, z: -300, zEnd: 600, r: 6, rEnd: 10, w: 20, blur: 3, at: 0, d: 0.8 },
+  { x: 44, y: -14, z: -200, zEnd: 560, r: -6, rEnd: -9, w: 21, blur: 2, at: 0, d: 0.75 },
+  { x: -8, y: -36, z: -1000, zEnd: 900, r: 2, rEnd: 4, w: 12, blur: 8, at: 0.2, d: 0.8 },
+  { x: 10, y: 38, z: -950, zEnd: 900, r: -2, rEnd: -4, w: 12, blur: 8, at: 0.25, d: 0.75 },
 ];
 
 export default function ScrollHero({ items }: { items: WorkItem[] }) {
@@ -110,18 +114,21 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
           },
         });
 
+        // Only z (depth), tilt and blur are animated. x and y stay put, so cards come straight at the viewer.
+        tl.to({}, { duration: 1 }, 0);
         cards.forEach((card, i) => {
           if (i >= keep) return;
           const s = slots[i % slots.length];
-          const z = small ? Math.min(s.zEnd, 520) : s.zEnd;
-          tl.to(card, { x: `${s.ex}vw`, y: `${s.ey}vh`, z, rotation: s.rEnd, filter: "blur(0px)", ease: "none", duration: s.d }, 0);
-          tl.to(card, { opacity: 0, ease: "none", duration: 0.05 }, Math.max(0, s.d - 0.05));
+          const z = Math.min(s.zEnd, small ? 700 : s.zEnd);
+          const end = s.at + s.d;
+          tl.to(card, { z, rotation: s.rEnd, filter: "blur(0px)", ease: "power1.in", duration: s.d }, s.at);
+          tl.to(card, { opacity: 0, ease: "none", duration: 0.06 }, Math.max(s.at, end - 0.06));
         });
         if (hint) tl.to(hint, { opacity: 0, ease: "none", duration: 0.1 }, 0);
 
         if (!small) {
           floats.forEach((f, i) => {
-            gsap.to(f, { y: "+=10", duration: 3 + i * 0.35, repeat: -1, yoyo: true, ease: "sine.inOut" });
+            gsap.to(f, { y: "+=8", duration: 3 + i * 0.35, repeat: -1, yoyo: true, ease: "sine.inOut" });
           });
         }
 
@@ -145,7 +152,7 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
     >
       <div
         className="sticky top-0 h-screen overflow-hidden bg-cover bg-center"
-        style={{ perspective: "1100px", backgroundImage: `url(${POSTER_SRC})` }}
+        style={{ perspective: `${PERSPECTIVE}px`, perspectiveOrigin: "50% 50%", backgroundImage: `url(${POSTER_SRC})` }}
       >
         {videoOk && (
           <video
