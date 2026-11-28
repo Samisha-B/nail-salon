@@ -23,17 +23,17 @@ export default async function Home() {
       <WorkFlythrough items={items} />
       <ReelsCarousel reels={reels} />
       <section className="bg-ivoria px-5 py-28 text-center">
-        <p className="eyebrow mb-4 text-mauve">Book your set</p>
+        <p className="eyebrow mb-4 text-plum/70">Book your set</p>
         <h2 className="font-serif text-[clamp(2.2rem,6vw,4.5rem)] font-light text-plum">
-          Ready for <em className="text-petal">your</em> nails?
+          Ready for <em className="text-orchid">your</em> nails?
         </h2>
-        <p className="mx-auto mt-4 max-w-md text-plum/70">
+        <p className="mx-auto mt-4 max-w-md text-plum/75">
           Choose your services, pick a time and reserve your slot online with a small deposit.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/book"
-            className="rounded-full bg-plum px-8 py-3 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-petal hover:text-plum focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum active:scale-95"
+            className="rounded-full bg-plum px-8 py-3 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-orchid focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum active:scale-95"
           >
             Book an Appointment
           </Link>

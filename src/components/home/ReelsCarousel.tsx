@@ -8,8 +8,10 @@ import ReelCard from "./ReelCard";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const spacingFor = (w: number) => (w < 640 ? 150 : w < 1024 ? 230 : 300);
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+// Shortest signed distance around the ring, so the last reel sits right next to the first: no gap at either end.
+const wrap = (d: number, n: number) => mod(d + n / 2, n) - n / 2;
 
 export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
   const n = reels.length;
@@ -33,7 +35,7 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
       const spacing = spacingFor(w);
       cardRefs.current.forEach((el, i) => {
         if (!el) return;
-        const d = i - p;
+        const d = wrap(i - p, n);
         const ad = Math.abs(d);
         const x = d * spacing;
         const y = d * d * (w < 640 ? 14 : 24);
@@ -43,17 +45,18 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
         el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${rot}deg) scale(${scale})`;
         el.style.opacity = String(Math.max(0, op));
         el.style.zIndex = String(100 - Math.round(ad * 10));
-        el.style.filter = ad > 1.2 ? `blur(${Math.min(4, (ad - 1.2) * 2)}px)` : "none";
+        el.style.filter = ad > 1.6 ? `blur(${Math.min(2, (ad - 1.6) * 1.5)}px)` : "none";
       });
     };
 
+    // The position runs around a ring: one full lap of scrolling shows every reel once and returns to the first.
     let raf = 0;
     const tick = () => {
-      const target = clamp(scrollP.current * (n - 1) + drag.current, 0, n - 1);
+      const target = scrollP.current * n + drag.current;
       pos.current += (target - pos.current) * 0.12;
       if (Math.abs(target - pos.current) < 0.0005) pos.current = target;
       layout(pos.current);
-      const a = Math.round(pos.current);
+      const a = mod(Math.round(pos.current), n);
       setActive((prev) => (prev === a ? prev : a));
       raf = requestAnimationFrame(tick);
     };
@@ -77,17 +80,16 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
     };
   }, [n]);
 
-  const total = () => scrollP.current * (n - 1) + drag.current;
+  const total = () => scrollP.current * n + drag.current;
   const snap = () => {
-    const snapped = clamp(Math.round(total()), 0, n - 1);
-    drag.current = snapped - scrollP.current * (n - 1);
+    drag.current = Math.round(total()) - scrollP.current * n;
   };
-  const goTo = (idx: number) => {
-    drag.current += clamp(idx, 0, n - 1) - total();
+  const goTo = (target: number) => {
+    drag.current += target - total();
     setPlaying(false);
   };
   const activate = () => {
-    const r = reels[Math.round(pos.current)];
+    const r = reels[mod(Math.round(pos.current), n)];
     if (r && r.href && !r.src) window.open(r.href, "_blank", "noopener,noreferrer");
     else setPlaying((p) => !p);
   };
@@ -116,8 +118,8 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
     i.down = false;
     if (i.moved < 6) {
       drag.current = i.startDrag;
-      if (i.idx === Math.round(pos.current)) activate();
-      else if (i.idx >= 0) goTo(i.idx);
+      if (i.idx === mod(Math.round(pos.current), n)) activate();
+      else if (i.idx >= 0) goTo(Math.round(total()) + Math.round(wrap(i.idx - total(), n)));
     } else {
       snap();
       setPlaying(false);
@@ -132,15 +134,15 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
   if (n === 0) return null;
 
   return (
-    <section ref={section} className="relative bg-ivoria" style={{ height: reduced ? "auto" : "300vh" }}>
+    <section ref={section} className="relative bg-ivoria" style={{ height: reduced ? "auto" : `${Math.max(300, n * 50)}vh` }}>
       <div className={`${reduced ? "min-h-screen py-24" : "sticky top-0 h-screen"} flex flex-col items-center justify-center overflow-hidden pt-20`}>
         <div className="mb-4 text-center">
-          <p className="eyebrow mb-4 text-mauve">Client love</p>
+          <p className="eyebrow mb-4 text-plum/70">Client love</p>
           <h2 className="font-serif text-[clamp(2.2rem,6vw,4.5rem)] font-light uppercase tracking-wide text-plum">
-            Love, <em className="normal-case text-petal">in every detail.</em>
+            Love, <em className="normal-case text-orchid">in every detail.</em>
           </h2>
           <div className="gold-line mx-auto mt-5 w-40" />
-          <p className="mt-4 text-sm text-plum/70">Real moments. Real clients. Beautiful nails.</p>
+          <p className="mt-4 text-sm text-plum/75">Real moments. Real clients. Beautiful nails.</p>
         </div>
 
         <div
@@ -180,18 +182,18 @@ export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
             type="button"
             aria-label="Previous reel"
             onClick={() => goTo(Math.round(total()) - 1)}
-            className="h-10 w-10 rounded-full border border-gold/60 text-plum transition hover:bg-plum hover:text-ivoria"
+            className="h-10 w-10 rounded-full border border-plum/40 text-plum transition hover:bg-plum hover:text-ivoria"
           >
             &larr;
           </button>
-          <span className="eyebrow text-plum/60">
+          <span className="eyebrow text-plum/70">
             {active + 1} / {n}
           </span>
           <button
             type="button"
             aria-label="Next reel"
             onClick={() => goTo(Math.round(total()) + 1)}
-            className="h-10 w-10 rounded-full border border-gold/60 text-plum transition hover:bg-plum hover:text-ivoria"
+            className="h-10 w-10 rounded-full border border-plum/40 text-plum transition hover:bg-plum hover:text-ivoria"
           >
             &rarr;
           </button>

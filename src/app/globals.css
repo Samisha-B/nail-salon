@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 /* Brand palette (Jia's Nailroom brand board): Petal Moon, Velvet Plum, Ivoria, Dusty Mauve, plus the gold of the logo ribbon.
-   "night" is an alias of Velvet Plum so every dark surface on the site uses the brand plum, not an extra colour. */
+   "night" is an alias of Velvet Plum so every dark surface on the site uses the brand plum, not an extra colour.
+   "orchid" is a deeper Petal Moon used only for accent TEXT on light (ivoria) backgrounds, where the pale petal
+   lavender is too faint to read. Use petal/mauve for text on plum, and plum or orchid for text on ivoria. */
 @theme inline {
   --color-petal: #bfa2dc;
+  --color-orchid: #7b5ba6;
   --color-plum: #4a355b;
   --color-ivoria: #fffcf4;
   --color-mauve: #c9a8b8;
@@ -23,6 +26,11 @@ body {
   color: var(--color-plum);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-petal);
+  color: var(--color-plum);
 }
 
 .eyebrow {
