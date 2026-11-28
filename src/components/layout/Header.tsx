@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { navLinks, salon, whatsappLink } from "@/config/salon";
+import { navLinks, salon } from "@/config/salon";
 
-export default function Header() {
+export default function Header({ whatsappHref }: { whatsappHref: string }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="fixed inset-x-0 top-0 z-[200] border-b border-gold/30 bg-ivoria/85 backdrop-blur-md">
@@ -13,13 +13,13 @@ export default function Header() {
           {salon.name}
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Main">
           {navLinks.map((l) => (
             <Link key={l.href} href={l.href} className="eyebrow text-plum/80 transition hover:text-plum">
               {l.label}
             </Link>
           ))}
-          <a href={whatsappLink()} target="_blank" rel="noreferrer" className="rounded-full bg-plum px-5 py-2 text-xs uppercase tracking-[0.2em] text-ivoria transition hover:bg-petal hover:text-plum">
+          <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-full bg-plum px-5 py-2 text-xs uppercase tracking-[0.2em] text-ivoria transition hover:bg-petal hover:text-plum">
             Book on WhatsApp
           </a>
         </nav>
@@ -42,7 +42,7 @@ export default function Header() {
               </li>
             ))}
             <li>
-              <a href={whatsappLink()} target="_blank" rel="noreferrer" className="inline-block rounded-full bg-plum px-6 py-3 text-xs uppercase tracking-[0.2em] text-ivoria">
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className="inline-block rounded-full bg-plum px-6 py-3 text-xs uppercase tracking-[0.2em] text-ivoria">
                 Book on WhatsApp
               </a>
             </li>

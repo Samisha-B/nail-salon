@@ -5,6 +5,11 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ChromeGate from "@/components/layout/ChromeGate";
 import { salon } from "@/config/salon";
+import { getInfo } from "@/lib/content-pages";
+import { waLink } from "@/lib/format";
+import type { SiteInfo } from "@/lib/content";
+
+export const dynamic = "force-dynamic";
 
 const serif = Cormorant_Garamond({
   subsets: ["latin"],
@@ -20,11 +25,21 @@ export const metadata: Metadata = {
   description: `${salon.name} - luxury nail art and nail care in ${salon.address.city}. Est. ${salon.established}.`,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+async function loadInfo(): Promise<SiteInfo | null> {
+  try {
+    return await getInfo();
+  } catch {
+    return null;
+  }
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const info = await loadInfo();
+  const wa = waLink(info?.whatsapp ?? salon.whatsappNumber, salon.whatsappMessage);
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en-IN" className={`${serif.variable} ${sans.variable}`}>
       <body>
-        <ChromeGate header={<Header />} footer={<Footer />}>
+        <ChromeGate header={<Header whatsappHref={wa} />} footer={<Footer info={info} whatsappHref={wa} />}>
           {children}
         </ChromeGate>
       </body>

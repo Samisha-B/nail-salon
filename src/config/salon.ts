@@ -1,4 +1,4 @@
-// Central business configuration. Replace placeholders here, not in components.
+// Central business configuration. Fallback defaults; live values come from the admin dashboard.
 export const salon = {
   name: "Jia's Nailroom",
   tagline: "Luxury nail care",
@@ -22,5 +22,8 @@ export const whatsappLink = (message: string = salon.whatsappMessage) =>
 export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/services", label: "Services" },
+  { href: "/gallery", label: "Gallery" },
+  { href: "/about", label: "About" },
+  { href: "/faq", label: "FAQ" },
   { href: "/contact", label: "Contact" },
 ] as const;
