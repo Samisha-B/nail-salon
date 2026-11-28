@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { bookings } from "@/db/schema";
+import { notifyOwner } from "@/lib/notify/owner";
 import { sameOriginOk } from "@/lib/payments/access";
 import { cancelBooking } from "@/lib/payments/cancel";
 import { issueRefund } from "@/lib/payments/settle";
@@ -31,7 +32,10 @@ export async function POST(req: Request) {
     if (!row) return json({ error: "Booking not found" }, 404);
 
     const r = await cancelBooking(db, { bookingId: row.id, actor: "client", reason: "Cancelled by client" }, issueRefund);
-    if (r.kind === "cancelled") return json({ status: "cancelled", refundPaise: r.refundPaise, refundOk: r.refundOk }, 200);
+    if (r.kind === "cancelled") {
+      await notifyOwner(db, "client_cancelled", row.id, { refundPaise: r.refundPaise, refundOk: r.refundOk });
+      return json({ status: "cancelled", refundPaise: r.refundPaise, refundOk: r.refundOk }, 200);
+    }
     if (r.kind === "already") return json({ status: "cancelled", already: true }, 200);
     return json({ error: "This booking can no longer be cancelled online. Please message us on WhatsApp." }, 409);
   } catch (e) {

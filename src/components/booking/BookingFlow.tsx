@@ -62,6 +62,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const [now, setNow] = useState(0);
   const [pay, setPay] = useState<Pay>("idle");
   const [payError, setPayError] = useState("");
+  const [copied, setCopied] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
 
@@ -249,10 +250,20 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
     }
   }
 
+  async function copyLink(path: string) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
   function startOver() {
     setHold(null);
     setPay("idle");
     setPayError("");
+    setCopied(false);
     setStartAt("");
     setFormError("");
     setRefresh((n) => n + 1);
@@ -263,6 +274,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
   const when = hold ? new Date(hold.startAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" }) : "";
+  const managePath = hold ? `/booking/${hold.manageToken}` : "";
   const canSubmit = svcIds.length > 0 && Boolean(startAt) && name.trim().length >= 2 && phone.trim().length >= 8 && (!siteKey || Boolean(token)) && !submitting;
   const missing =
     svcIds.length === 0 ? "choose a service"
@@ -283,6 +295,12 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
               <p className="eyebrow text-mauve">Booking confirmed</p>
               <p className="mt-3 font-serif text-3xl text-plum">{when}</p>
               <p className="mt-3 text-plum/75">Thank you, {name.trim().split(" ")[0]}. Your deposit of {inr(hold.quote.depositPaise)} is received. The remaining balance is due at your appointment.</p>
+              <p className="mt-4 text-sm text-plum/70">
+                Save this private link to view or cancel your booking: <a href={managePath} className="underline decoration-gold underline-offset-4">your booking page</a>. Please do not share it.
+              </p>
+              <button type="button" onClick={() => copyLink(managePath)} className="mt-3 text-sm underline decoration-gold underline-offset-4">
+                {copied ? "Link copied" : "Copy link"}
+              </button>
             </>
           ) : pay === "verifying" ? (
             <p className="font-serif text-2xl text-plum">Confirming your payment...</p>
@@ -290,6 +308,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
             <>
               <p className="font-serif text-2xl text-plum">We are confirming your payment.</p>
               <p className="mt-3 text-plum/75">This can take a minute. Please do not pay again. {payError}</p>
+              <p className="mt-3 text-sm text-plum/70">Your booking page: <a href={managePath} className="underline decoration-gold underline-offset-4">open it to check the status</a>.</p>
               <a href={whatsappHref} target="_blank" rel="noreferrer" className={`${primary} mt-6 inline-block`}>Message us on WhatsApp</a>
             </>
           ) : pay === "refunded" ? (

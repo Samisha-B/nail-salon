@@ -4,3 +4,7 @@ DATABASE_URL=postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-REGION.pooler.supa
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
 RAZORPAY_WEBHOOK_SECRET=
+# Owner alerts (both optional, both free). Chat id and owner email are set in admin Settings.
+TELEGRAM_BOT_TOKEN=
+RESEND_API_KEY=
+ALERT_FROM_EMAIL=

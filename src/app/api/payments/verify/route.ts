@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { readEnv } from "@/lib/env";
 import { payments } from "@/db/schema";
+import { notifyOwner } from "@/lib/notify/owner";
 import { loadBookingByToken, sameOriginOk } from "@/lib/payments/access";
 import { confirmPayment } from "@/lib/payments/confirm";
 import { fetchPayment } from "@/lib/payments/razorpay";
@@ -67,9 +68,14 @@ export async function POST(req: Request) {
     if (rp.status !== "captured") return json({ status: "pending" }, 202);
 
     const r = await confirmPayment(db, { orderId: p.razorpayOrderId, paymentId: rp.id, amountPaise: rp.amount });
-    if (r.kind === "confirmed" || r.kind === "already") return json({ status: "confirmed" }, 200);
+    if (r.kind === "confirmed") {
+      await notifyOwner(db, "booking_confirmed", r.bookingId);
+      return json({ status: "confirmed" }, 200);
+    }
+    if (r.kind === "already") return json({ status: "confirmed" }, 200);
     if (r.kind === "slot_lost") {
       const refunded = await refundLostSlot(db, r.paymentRowId);
+      await notifyOwner(db, "slot_lost", r.bookingId, { refundOk: refunded });
       return json(
         {
           status: "refunded",
@@ -80,6 +86,7 @@ export async function POST(req: Request) {
         409,
       );
     }
+    if (r.kind === "mismatch") await notifyOwner(db, "amount_mismatch", r.bookingId);
     return json({ error: "We could not confirm this payment. Please message us on WhatsApp with your payment receipt." }, 409);
   } catch (e) {
     console.error("verify failed", e);

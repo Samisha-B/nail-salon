@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { readEnv } from "@/lib/env";
 import { payments, webhookEvents } from "@/db/schema";
+import { notifyOwner } from "@/lib/notify/owner";
 import { confirmPayment } from "@/lib/payments/confirm";
 import { parseWebhook } from "@/lib/payments/events";
 import { refundLostSlot } from "@/lib/payments/settle";
@@ -34,8 +35,15 @@ export async function POST(req: Request) {
 
     if ((evt.type === "payment.captured" || evt.type === "order.paid") && evt.orderId && evt.paymentId && evt.amountPaise !== undefined) {
       const r = await confirmPayment(db, { orderId: evt.orderId, paymentId: evt.paymentId, amountPaise: evt.amountPaise, eventId: eventId ?? undefined });
-      if (r.kind === "slot_lost") await refundLostSlot(db, r.paymentRowId);
-      if (r.kind === "mismatch") console.error("payment amount mismatch", evt.orderId, evt.paymentId);
+      if (r.kind === "confirmed") await notifyOwner(db, "booking_confirmed", r.bookingId);
+      if (r.kind === "slot_lost") {
+        const refunded = await refundLostSlot(db, r.paymentRowId);
+        await notifyOwner(db, "slot_lost", r.bookingId, { refundOk: refunded });
+      }
+      if (r.kind === "mismatch") {
+        console.error("payment amount mismatch", evt.orderId, evt.paymentId);
+        await notifyOwner(db, "amount_mismatch", r.bookingId);
+      }
     } else if ((evt.type === "refund.processed" || evt.type === "refund.failed") && evt.paymentId) {
       await db
         .update(payments)
