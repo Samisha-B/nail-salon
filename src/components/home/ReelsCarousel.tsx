@@ -9,7 +9,7 @@ import ReelCard from "./ReelCard";
 gsap.registerPlugin(ScrollTrigger);
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const spacingFor = (w: number) => (w < 640 ? 150 : w < 1024 : 230 : 300);
+const spacingFor = (w: number) => (w < 640 ? 150 : w < 1024 ? 230 : 300);
 
 export default function ReelsCarousel() {
   const n = reels.length;
