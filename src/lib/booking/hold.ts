@@ -6,6 +6,7 @@ import { BOOKING } from "@/lib/booking/config";
 import { BookingError, getAvailability, loadSelection } from "@/lib/booking/load";
 import { normalisePhone } from "@/lib/booking/phone";
 import { MIN, istToday } from "@/lib/booking/slots";
+import { newToken } from "@/lib/booking/token";
 
 type Db = ReturnType<typeof getDb>["db"];
 
@@ -53,6 +54,7 @@ export async function createHold(db: Db, input: HoldInput, now: number = Date.no
 
   const endMs = startMs + (sel.quote.serviceMin + sel.quote.bufferMin) * MIN;
   const holdExpiresAt = new Date(now + BOOKING.holdMinutes * MIN);
+  const manageToken = newToken();
 
   try {
     return await db.transaction(async (tx) => {
@@ -95,6 +97,7 @@ export async function createHold(db: Db, input: HoldInput, now: number = Date.no
           depositPaise: sel.quote.depositPaise,
           source: "web",
           notes: input.notes || null,
+          manageToken,
         })
         .returning({ id: bookings.id });
 
@@ -117,6 +120,7 @@ export async function createHold(db: Db, input: HoldInput, now: number = Date.no
 
       return {
         bookingId: b.id,
+        manageToken,
         startAt: new Date(startMs).toISOString(),
         endAt: new Date(endMs).toISOString(),
         holdExpiresAt: holdExpiresAt.toISOString(),

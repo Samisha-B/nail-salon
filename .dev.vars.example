@@ -1,2 +1,6 @@
 # Copy to .dev.vars for `npm run preview` (local Workers runtime). Never commit .dev.vars
 DATABASE_URL=postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-REGION.pooler.supabase.com:6543/postgres
+# Razorpay (use rzp_test_ keys until the account is activated). Never commit real values.
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=

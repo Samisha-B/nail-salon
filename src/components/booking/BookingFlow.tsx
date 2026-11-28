@@ -8,8 +8,11 @@ type Group = { id: number; name: string; items: Svc[] };
 type AddOn = { id: number; name: string; pricePaise: number; durationMin: number };
 type Slot = { startAt: string; label: string };
 type Quote = { totalPaise: number; depositPaise: number; serviceMin: number; bufferMin: number };
-type Hold = { bookingId: string; startAt: string; holdExpiresAt: string; quote: Quote };
+type Hold = { bookingId: string; manageToken: string; startAt: string; holdExpiresAt: string; quote: Quote };
 type Props = { groups: Group[]; addOns: AddOn[]; siteKey: string; minDate: string; maxDate: string; whatsappHref: string };
+type Pay = "idle" | "opening" | "verifying" | "paid" | "pending" | "refunded";
+type RzResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RzInstance = { open: () => void; on: (event: string, cb: (r: unknown) => void) => void };
 
 declare global {
   interface Window {
@@ -18,12 +21,25 @@ declare global {
       reset: (id?: string) => void;
       remove: (id: string) => void;
     };
+    Razorpay?: new (opts: Record<string, unknown>) => RzInstance;
   }
 }
 
 const input = "mt-1 w-full rounded-lg border border-mauve/60 bg-white px-3 py-2 text-sm";
 const primary = "rounded-full bg-plum px-8 py-3 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-petal hover:text-plum disabled:cursor-not-allowed disabled:opacity-40";
 const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+
+function loadCheckout(): Promise<boolean> {
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
 
 export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate, whatsappHref }: Props) {
   const [svcIds, setSvcIds] = useState<number[]>([]);
@@ -44,6 +60,8 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const [formError, setFormError] = useState("");
   const [hold, setHold] = useState<Hold | null>(null);
   const [now, setNow] = useState(0);
+  const [pay, setPay] = useState<Pay>("idle");
+  const [payError, setPayError] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
 
@@ -156,6 +174,8 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
         resetTurnstile();
         return;
       }
+      setPay("idle");
+      setPayError("");
       setHold(j as Hold);
     } catch {
       setFormError("Network problem. Please try again.");
@@ -165,8 +185,74 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
     }
   }
 
+  async function verifyPayment(resp: RzResponse, h: Hold) {
+    setPay("verifying");
+    try {
+      const r = await fetch("/api/payments/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: h.bookingId, manageToken: h.manageToken, ...resp }),
+      });
+      const j = (await r.json()) as { status?: string; error?: string };
+      if (r.ok && j.status === "confirmed") setPay("paid");
+      else if (j.status === "pending") setPay("pending");
+      else if (j.status === "refunded") {
+        setPayError(j.error ?? "");
+        setPay("refunded");
+      } else {
+        setPayError(j.error ?? "We could not confirm your payment.");
+        setPay("pending");
+      }
+    } catch {
+      setPay("pending");
+    }
+  }
+
+  async function payDeposit() {
+    if (!hold) return;
+    const h = hold;
+    setPayError("");
+    setPay("opening");
+    try {
+      const ok = await loadCheckout();
+      if (!ok || !window.Razorpay) throw new Error("Could not load the payment window. Please check your connection and try again.");
+      const r = await fetch("/api/payments/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: h.bookingId, manageToken: h.manageToken }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Could not start the payment.");
+      setHold((cur) => (cur ? { ...cur, holdExpiresAt: j.holdExpiresAt } : cur));
+      const rz = new window.Razorpay({
+        key: j.keyId,
+        amount: j.amountPaise,
+        currency: j.currency,
+        order_id: j.orderId,
+        name: "Jia's Nailroom",
+        description: "Booking deposit",
+        prefill: { name: j.name, email: j.email, contact: j.phone },
+        theme: { color: "#4a3560" },
+        handler: (resp: RzResponse) => {
+          void verifyPayment(resp, h);
+        },
+        modal: { ondismiss: () => setPay((p) => (p === "opening" ? "idle" : p)) },
+      });
+      rz.on("payment.failed", () => {
+        setPayError("The payment did not go through. You can try again while your time is held.");
+        setPay("idle");
+      });
+      rz.open();
+    } catch (e) {
+      setPayError((e as Error).message);
+      setPay("idle");
+    }
+  }
+
   function startOver() {
     setHold(null);
+    setPay("idle");
+    setPayError("");
     setStartAt("");
     setFormError("");
     setRefresh((n) => n + 1);
@@ -176,6 +262,7 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
   const secondsLeft = hold ? Math.max(0, Math.floor((Date.parse(hold.holdExpiresAt) - now) / 1000)) : 0;
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
+  const when = hold ? new Date(hold.startAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" }) : "";
   const canSubmit = svcIds.length > 0 && Boolean(startAt) && name.trim().length >= 2 && phone.trim().length >= 8 && (!siteKey || Boolean(token)) && !submitting;
   const missing =
     svcIds.length === 0 ? "choose a service"
@@ -185,20 +272,43 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
     : phone.trim().length < 8 ? "enter your phone number"
     : siteKey && !token ? "complete the security check"
     : "";
+  const busy = pay === "verifying" || pay === "paid";
 
   return (
     <div className="space-y-14">
       {hold && (
         <div role="status" className="rounded-3xl border border-gold/50 bg-white/60 p-8">
-          {secondsLeft > 0 ? (
+          {pay === "paid" ? (
+            <>
+              <p className="eyebrow text-mauve">Booking confirmed</p>
+              <p className="mt-3 font-serif text-3xl text-plum">{when}</p>
+              <p className="mt-3 text-plum/75">Thank you, {name.trim().split(" ")[0]}. Your deposit of {inr(hold.quote.depositPaise)} is received. The remaining balance is due at your appointment.</p>
+            </>
+          ) : pay === "verifying" ? (
+            <p className="font-serif text-2xl text-plum">Confirming your payment...</p>
+          ) : pay === "pending" ? (
+            <>
+              <p className="font-serif text-2xl text-plum">We are confirming your payment.</p>
+              <p className="mt-3 text-plum/75">This can take a minute. Please do not pay again. {payError}</p>
+              <a href={whatsappHref} target="_blank" rel="noreferrer" className={`${primary} mt-6 inline-block`}>Message us on WhatsApp</a>
+            </>
+          ) : pay === "refunded" ? (
+            <>
+              <p className="font-serif text-2xl text-plum">We could not keep your time.</p>
+              <p className="mt-3 text-plum/75">{payError}</p>
+            </>
+          ) : secondsLeft > 0 ? (
             <>
               <p className="eyebrow text-mauve">Your time is held</p>
-              <p className="mt-3 font-serif text-3xl text-plum">
-                {new Date(hold.startAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" })}
-              </p>
+              <p className="mt-3 font-serif text-3xl text-plum">{when}</p>
               <p className="mt-3 text-plum/75">Held for {mm}:{ss}. Deposit to confirm: {inr(hold.quote.depositPaise)} of {inr(hold.quote.totalPaise)}.</p>
-              <p className="mt-3 text-sm text-plum/65">Online payment is not switched on yet. Message us on WhatsApp to confirm this time.</p>
-              <a href={whatsappHref} target="_blank" rel="noreferrer" className={`${primary} mt-6 inline-block`}>Confirm on WhatsApp</a>
+              <div className="mt-6 flex flex-wrap items-center gap-4">
+                <button type="button" onClick={payDeposit} disabled={pay === "opening"} className={primary}>
+                  {pay === "opening" ? "Opening..." : `Pay ${inr(hold.quote.depositPaise)} deposit`}
+                </button>
+                <a href={whatsappHref} target="_blank" rel="noreferrer" className="text-sm underline decoration-gold underline-offset-4">Or confirm on WhatsApp</a>
+              </div>
+              {payError && <p className="mt-4 text-sm text-red-800">{payError}</p>}
             </>
           ) : (
             <>
@@ -206,7 +316,9 @@ export default function BookingFlow({ groups, addOns, siteKey, minDate, maxDate,
               <p className="mt-2 text-plum/70">The time has been released. You can choose it again if it is still free.</p>
             </>
           )}
-          <button type="button" onClick={startOver} className="mt-6 block text-sm underline decoration-gold underline-offset-4">Choose a different time</button>
+          {!busy && pay !== "pending" && (
+            <button type="button" onClick={startOver} className="mt-6 block text-sm underline decoration-gold underline-offset-4">Choose a different time</button>
+          )}
         </div>
       )}
 
