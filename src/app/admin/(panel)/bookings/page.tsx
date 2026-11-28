@@ -12,8 +12,20 @@ const when = (d: Date) => d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", 
 const time = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 const PAID_STATES = ["paid", "refund_pending", "refunded"];
 
-export default async function BookingsPage() {
+const MESSAGES: Record<string, { text: string; good: boolean }> = {
+  cancelled: { text: "Booking cancelled and the refund was sent.", good: true },
+  cancelled_no_refund: { text: "Booking cancelled. No refund was due.", good: true },
+  cancelled_refund_failed: { text: "Booking cancelled, but the refund did not go through. It is listed under Needs attention with the reason.", good: false },
+  already_cancelled: { text: "This booking was already cancelled.", good: true },
+  not_allowed: { text: "This booking cannot be cancelled.", good: false },
+  refund_ok: { text: "Refund sent.", good: true },
+  refund_failed: { text: "The refund did not go through. The reason is shown under Needs attention.", good: false },
+};
+
+export default async function BookingsPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   await requireAdmin();
+  const { msg } = await searchParams;
+  const notice = msg ? MESSAGES[msg] : undefined;
   const { db, close } = getDb();
   try {
     const rows = await db
@@ -41,6 +53,7 @@ export default async function BookingsPage() {
         status: payments.status,
         amountPaise: payments.amountPaise,
         refundedPaise: payments.refundedPaise,
+        refundStatus: payments.refundStatus,
         name: customers.name,
         phone: customers.phone,
         startAt: bookings.startAt,
@@ -55,6 +68,12 @@ export default async function BookingsPage() {
       <div className="mx-auto max-w-3xl">
         <h1 className="mb-6 font-serif text-3xl">Bookings</h1>
 
+        {notice && (
+          <p role="status" className={`mb-6 rounded-xl border p-4 text-sm ${notice.good ? "border-[#BFA2DC] bg-[#BFA2DC]/15" : "border-red-300 bg-red-50 text-red-900"}`}>
+            {notice.text}
+          </p>
+        )}
+
         {attention.length > 0 && (
           <section className="mb-8 rounded-2xl border border-[#C9A8B8] bg-[#BFA2DC]/20 p-5">
             <h2 className="mb-3 font-medium">Needs attention</h2>
@@ -67,6 +86,7 @@ export default async function BookingsPage() {
                     {a.status === "needs_refund" && `paid ${inr(a.amountPaise)} but the time was lost; full refund not sent yet.`}
                     {a.status === "mismatch" && "payment amount did not match. Check the payment in the Razorpay dashboard."}
                   </p>
+                  {a.refundStatus?.startsWith("error:") && <p className="mt-1 break-words text-xs opacity-70">Last refund attempt: {a.refundStatus.slice(7)}</p>}
                   {a.status !== "mismatch" && (
                     <div className="mt-2">
                       <ConfirmButton action={retryRefund} value={a.id} label="Retry refund" message="Send this refund now?" />

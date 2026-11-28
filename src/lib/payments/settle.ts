@@ -7,7 +7,8 @@ type Db = ReturnType<typeof getDb>["db"];
 
 // Sends one refund to Razorpay and records it. Before sending, it asks Razorpay whether this
 // payment was already refunded, so a retry after a lost database update cannot refund twice.
-// Returns true when the refund is in place. On failure the payment keeps its pending state.
+// Returns true when the refund is in place. On failure the payment keeps its pending state
+// and the reason is saved in refund_status so the owner can see it in admin.
 export async function issueRefund(db: Db, paymentRowId: string, amountPaise: number): Promise<boolean> {
   const [p] = await db.select().from(payments).where(eq(payments.id, paymentRowId)).limit(1);
   if (!p || !p.razorpayPaymentId || amountPaise <= 0) return false;
@@ -34,6 +35,15 @@ export async function issueRefund(db: Db, paymentRowId: string, amountPaise: num
     return true;
   } catch (e) {
     console.error("refund failed, needs retry", p.id, e);
+    const reason = e instanceof Error ? e.message : "unknown error";
+    try {
+      await db
+        .update(payments)
+        .set({ refundStatus: `error: ${reason}`.slice(0, 250) })
+        .where(eq(payments.id, p.id));
+    } catch {
+      // saving the reason is best effort
+    }
     return false;
   }
 }
