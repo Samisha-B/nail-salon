@@ -8,6 +8,9 @@ import { requireAdmin } from "@/lib/admin";
 import { audit } from "@/lib/audit";
 import { cancelBooking, retryPendingRefund } from "@/lib/payments/cancel";
 import { issueRefund } from "@/lib/payments/settle";
+import { BookingError } from "@/lib/booking/load";
+import { SlotTakenError } from "@/lib/booking/hold";
+import { createManualBooking, rescheduleBooking, setBookingStatus } from "@/lib/booking/admin-ops";
 
 // Both actions finish by redirecting back to the list with a short message code, so a failed
 // refund shows a friendly notice instead of an error page.
@@ -42,4 +45,87 @@ export async function retryRefund(formData: FormData) {
   }
   revalidatePath("/admin/bookings");
   redirect(`/admin/bookings?msg=${ok ? "refund_ok" : "refund_failed"}`);
+}
+
+async function markStatus(formData: FormData, status: "completed" | "no_show") {
+  const admin = await requireAdmin();
+  const bookingId = z.uuid().parse(formData.get("value"));
+  let msg = status === "completed" ? "completed" : "no_show";
+  const { db, close } = getDb();
+  try {
+    const r = await setBookingStatus(db, bookingId, status);
+    await audit(db, admin.id, `status_${status}`, "booking", bookingId, r);
+  } catch (e) {
+    if (!(e instanceof BookingError)) throw e;
+    msg = "not_allowed_status";
+  } finally {
+    await close();
+  }
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  redirect(`/admin/bookings?msg=${msg}`);
+}
+
+export async function markCompleted(formData: FormData) {
+  return markStatus(formData, "completed");
+}
+
+export async function markNoShow(formData: FormData) {
+  return markStatus(formData, "no_show");
+}
+
+// The datetime-local input has no timezone; the salon works in IST.
+const localTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+const toIst = (v: string) => `${v}:00+05:30`;
+
+export async function reschedule(formData: FormData) {
+  const admin = await requireAdmin();
+  const bookingId = z.uuid().parse(formData.get("id"));
+  const when = localTime.safeParse(formData.get("when"));
+  let msg = "reschedule_bad";
+  if (when.success) {
+    const { db, close } = getDb();
+    try {
+      const r = await rescheduleBooking(db, bookingId, toIst(when.data));
+      await audit(db, admin.id, "reschedule", "booking", bookingId, r);
+      msg = "rescheduled";
+    } catch (e) {
+      if (e instanceof SlotTakenError) msg = "slot_taken";
+      else if (!(e instanceof BookingError)) throw e;
+    } finally {
+      await close();
+    }
+  }
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  redirect(`/admin/bookings?msg=${msg}`);
+}
+
+export async function createManual(formData: FormData) {
+  const admin = await requireAdmin();
+  const when = localTime.safeParse(formData.get("when"));
+  const serviceIds = formData.getAll("service").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+  let msg = "manual_bad";
+  if (when.success) {
+    const { db, close } = getDb();
+    try {
+      const r = await createManualBooking(db, {
+        name: String(formData.get("name") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        serviceIds,
+        startAt: toIst(when.data),
+        notes: String(formData.get("notes") ?? ""),
+      });
+      await audit(db, admin.id, "manual_booking", "booking", r.bookingId);
+      msg = "manual_ok";
+    } catch (e) {
+      if (e instanceof SlotTakenError) msg = "slot_taken";
+      else if (!(e instanceof BookingError)) throw e;
+    } finally {
+      await close();
+    }
+  }
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  redirect(`/admin/bookings?msg=${msg}`);
 }
