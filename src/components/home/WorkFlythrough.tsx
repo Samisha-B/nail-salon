@@ -115,6 +115,16 @@ export default function WorkFlythrough({ items }: { items: WorkItem[] }) {
   return (
     <section ref={root} aria-label="Selected work" className="relative h-[450vh] bg-plum text-ivoria motion-reduce:h-screen">
       <div className="sticky top-0 h-screen overflow-hidden" style={{ perspective: `${PERSPECTIVE}px`, perspectiveOrigin: "50% 50%" }}>
+        {/* Background: Velvet Plum with tonal depth, soft Petal Moon and Dusty Mauve glows at the edges, and fine gold lines that frame the gallery aisle. */}
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "radial-gradient(ellipse 75% 65% at 50% 48%, #57416b 0%, #4a355b 52%, #3c2b4a 100%)" }} />
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "radial-gradient(circle at 6% 24%, rgba(191,162,220,0.28), transparent 36%), radial-gradient(circle at 95% 84%, rgba(201,168,184,0.22), transparent 36%)" }} />
+        <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="#C8A96A" strokeOpacity="0.22">
+          <path d="M0 0L50 50M100 0L50 50M0 100L50 50M100 100L50 50" vectorEffect="non-scaling-stroke" strokeWidth="1" />
+          <rect x="16" y="20" width="68" height="60" vectorEffect="non-scaling-stroke" strokeWidth="1" />
+          <rect x="32" y="36" width="36" height="28" vectorEffect="non-scaling-stroke" strokeWidth="1" />
+        </svg>
+        <div aria-hidden="true" className="absolute inset-0" style={{ background: "radial-gradient(ellipse 46% 30% at 50% 50%, rgba(60,43,74,0.7), transparent 72%)" }} />
+
         <div data-world className="absolute inset-0 [transform-style:preserve-3d]">
           {items.slice(0, slots.length).map((w, i) => {
             const s = slots[i];
@@ -133,12 +143,13 @@ export default function WorkFlythrough({ items }: { items: WorkItem[] }) {
 
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-6 text-center">
           <p className="eyebrow mb-6 text-mauve">Selected work</p>
-          <h2 className="font-serif text-[clamp(2.6rem,7.5vw,6.5rem)] font-light leading-[0.98] text-ivoria [text-shadow:0_2px_30px_rgba(0,0,0,0.45)]">
+          <h2 className="display-title text-ivoria [text-shadow:0_2px_30px_rgba(60,43,74,0.8)]">
             Art you can <em className="font-normal text-petal">wear</em>,
             <br />
             one nail at a time.
           </h2>
-          <p className="eyebrow mt-8 text-mauve">Jia&apos;s Nailroom &middot; Amritsar</p>
+          <div className="gold-line mt-8 w-40" />
+          <p className="eyebrow mt-6 text-mauve">Jia&apos;s Nailroom &middot; Amritsar</p>
         </div>
 
         <p data-hint className="eyebrow absolute bottom-6 left-1/2 z-30 -translate-x-1/2 text-mauve">

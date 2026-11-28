@@ -1,9 +1,10 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, count, eq, gte, ilike, inArray, lt, or } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { bookingItems, bookings, customers, payments } from "@/db/schema";
 import { inr } from "@/lib/format";
 import { istDayStart, istToday } from "@/lib/booking/slots";
+import { Badge, Notice, PageHeader, Stat } from "@/components/admin/ui";
 import ConfirmButton from "./ConfirmButton";
 import { markCompleted, markNoShow, ownerCancel, reschedule, retryRefund } from "./actions";
 
@@ -20,6 +21,7 @@ const RANGES = [
   { key: "today", label: "Today" },
   { key: "week", label: "Next 7 days" },
 ];
+const STATUS_TONE: Record<string, "petal" | "plum" | "mauve" | "outline"> = { confirmed: "petal", completed: "plum", no_show: "mauve", cancelled: "outline" };
 
 const MESSAGES: Record<string, { text: string; good: boolean }> = {
   cancelled: { text: "Booking cancelled and the refund was sent.", good: true },
@@ -39,7 +41,7 @@ const MESSAGES: Record<string, { text: string; good: boolean }> = {
   manual_bad: { text: "Could not add the booking. Check the name, phone, services and time.", good: false },
 };
 
-type SP = { msg?: string; range?: string; status?: string };
+type SP = { msg?: string; range?: string; status?: string; q?: string; date?: string };
 
 export default async function BookingsPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireAdmin();
@@ -47,17 +49,29 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
   const notice = sp.msg ? MESSAGES[sp.msg] : undefined;
   const range = RANGES.some((r) => r.key === sp.range) ? (sp.range as string) : "all";
   const statusFilter = STATUSES.includes(sp.status ?? "") ? (sp.status as string) : "";
-  const href = (r: string, s: string) => `/admin/bookings?range=${r}${s ? `&status=${s}` : ""}`;
+  const q = (sp.q ?? "").replace(/[%_\\]/g, "").trim().slice(0, 60);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? (sp.date as string) : "";
+  const filtered = Boolean(statusFilter || q || date || range !== "all");
 
   const now = Date.now();
   const dayStart = istDayStart(istToday(now));
   const conds = [inArray(bookings.status, statusFilter ? [statusFilter] : STATUSES)];
-  if (range === "today") conds.push(gte(bookings.startAt, new Date(dayStart)), lt(bookings.startAt, new Date(dayStart + 86_400_000)));
+  if (date) {
+    const ds = istDayStart(date);
+    conds.push(gte(bookings.startAt, new Date(ds)), lt(bookings.startAt, new Date(ds + 86_400_000)));
+  } else if (range === "today") conds.push(gte(bookings.startAt, new Date(dayStart)), lt(bookings.startAt, new Date(dayStart + 86_400_000)));
   else if (range === "week") conds.push(gte(bookings.startAt, new Date(dayStart)), lt(bookings.startAt, new Date(dayStart + 7 * 86_400_000)));
   else conds.push(gte(bookings.startAt, new Date(now - 7 * 86_400_000)));
+  const qCond = q ? or(ilike(customers.name, `%${q}%`), ilike(customers.phone, `%${q}%`)) : undefined;
+  if (qCond) conds.push(qCond);
 
   const { db, close } = getDb();
   try {
+    const statusCounts = await db.select({ status: bookings.status, n: count() }).from(bookings).groupBy(bookings.status);
+    const [upcomingRow] = await db.select({ n: count() }).from(bookings).where(and(eq(bookings.status, "confirmed"), gte(bookings.startAt, new Date(now))));
+    const by = (s: string) => statusCounts.find((c) => c.status === s)?.n ?? 0;
+    const total = statusCounts.reduce((sum, c) => sum + c.n, 0);
+
     const rows = await db
       .select({
         id: bookings.id,
@@ -99,27 +113,32 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
       const k = dayLabel(r.startAt);
       days.set(k, [...(days.get(k) ?? []), r]);
     }
-    const pill = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-[#BFA2DC] bg-[#BFA2DC]/30" : "border-[#C9A8B8]/60"}`;
 
     return (
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-serif text-3xl">Bookings</h1>
-          <div className="flex items-center gap-3 text-sm">
-            <a href="/api/admin/bookings-export" className="underline">Export CSV</a>
-            <a href="/admin/bookings/new" className="rounded-full bg-[#BFA2DC] px-4 py-2 font-medium">Add booking</a>
-          </div>
+      <div className="mx-auto max-w-5xl">
+        <PageHeader
+          title="Bookings"
+          description="Every appointment, with its status, deposit and actions. Use the filters to find a client or a day."
+          actions={
+            <>
+              <a href="/api/admin/bookings-export" className="btn btn-secondary btn-sm">Export CSV</a>
+              <a href="/admin/bookings/new" className="btn btn-primary btn-sm">+ Add booking</a>
+            </>
+          }
+        />
+
+        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Total bookings" value={total} hint="All time" />
+          <Stat label="Upcoming" value={upcomingRow?.n ?? 0} hint="Confirmed, still to come" />
+          <Stat label="Completed" value={by("completed")} />
+          <Stat label="Cancelled or no-show" value={by("cancelled") + by("no_show")} />
         </div>
 
-        {notice && (
-          <p role="status" className={`mb-6 rounded-xl border p-4 text-sm ${notice.good ? "border-[#BFA2DC] bg-[#BFA2DC]/15" : "border-red-300 bg-red-50 text-red-900"}`}>
-            {notice.text}
-          </p>
-        )}
+        {notice && <Notice tone={notice.good ? "good" : "bad"}>{notice.text}</Notice>}
 
         {attention.length > 0 && (
-          <section className="mb-8 rounded-2xl border border-[#C9A8B8] bg-[#BFA2DC]/20 p-5">
-            <h2 className="mb-3 font-medium">Needs attention</h2>
+          <section className="mb-8 rounded-2xl border border-petal bg-petal/15 p-5">
+            <h2 className="mb-3 font-serif text-xl font-medium">Needs attention</h2>
             <ul className="space-y-4">
               {attention.map((a) => (
                 <li key={a.id} className="text-sm">
@@ -141,27 +160,51 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           </section>
         )}
 
-        <nav aria-label="Filters" className="mb-6 space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {RANGES.map((r) => (
-              <a key={r.key} href={href(r.key, statusFilter)} className={pill(range === r.key)}>{r.label}</a>
-            ))}
+        <form method="get" action="/admin/bookings" aria-label="Filter bookings" className="mb-8 grid gap-3 rounded-2xl border border-mauve/40 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+          <div>
+            <label htmlFor="f-q" className="label">Search</label>
+            <input id="f-q" name="q" defaultValue={q} placeholder="Name or phone" className="field" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <a href={href(range, "")} className={pill(!statusFilter)}>All statuses</a>
-            {STATUSES.map((s) => (
-              <a key={s} href={href(range, s)} className={pill(statusFilter === s)}>{s.replace("_", "-")}</a>
-            ))}
+          <div>
+            <label htmlFor="f-date" className="label">Date</label>
+            <input id="f-date" name="date" type="date" defaultValue={date} className="field" />
           </div>
-        </nav>
+          <div>
+            <label htmlFor="f-range" className="label">Period</label>
+            <select id="f-range" name="range" defaultValue={range} className="field">
+              {RANGES.map((r) => (
+                <option key={r.key} value={r.key}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="f-status" className="label">Status</label>
+            <select id="f-status" name="status" defaultValue={statusFilter} className="field">
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>{s.replace("_", "-")}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end gap-2">
+            <button type="submit" className="btn btn-primary btn-sm">Apply</button>
+            {filtered && <a href="/admin/bookings" className="btn btn-secondary btn-sm">Clear</a>}
+          </div>
+        </form>
 
         {rows.length === 0 ? (
-          <p className="opacity-70">No bookings match these filters.</p>
+          <div className="rounded-2xl border border-dashed border-mauve p-10 text-center">
+            <p className="font-serif text-2xl">No bookings found</p>
+            <p className="mt-1 text-sm text-plum/70">{filtered ? "Try clearing the filters." : "New bookings will appear here."}</p>
+          </div>
         ) : (
           <div className="space-y-8">
             {Array.from(days.entries()).map(([day, list]) => (
               <section key={day}>
-                <h2 className="mb-3 text-sm font-medium uppercase tracking-wide opacity-60">{day}</h2>
+                <h2 className="mb-3 flex items-baseline gap-3 font-serif text-2xl font-medium">
+                  {day}
+                  <span className="text-sm font-normal text-plum/60">{list.length} {list.length === 1 ? "booking" : "bookings"}</span>
+                </h2>
                 <ul className="space-y-3">
                   {list.map((b) => {
                     const bp = pays.filter((p) => p.bookingId === b.id && PAID_STATES.includes(p.status));
@@ -171,24 +214,28 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     const wa = `https://wa.me/${b.phone.replace(/\D/g, "")}`;
                     const future = b.startAt.getTime() > now;
                     return (
-                      <li key={b.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-medium">
+                      <li key={b.id} className="rounded-2xl border border-mauve/40 bg-white p-4 shadow-[0_1px_2px_rgba(74,53,91,0.06)] transition hover:border-petal hover:shadow-md focus-within:border-orchid">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                          <div className="flex shrink-0 items-baseline gap-2 sm:w-24 sm:flex-col sm:gap-0">
+                            <p className="font-serif text-3xl leading-none">{time(b.startAt)}</p>
+                            <p className="text-xs text-plum/60 sm:mt-1">to {time(b.endAt)}</p>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex flex-wrap items-center gap-2 font-medium">
                               {b.name}
-                              <span className="ml-2 rounded-full bg-[#BFA2DC]/30 px-2 py-0.5 text-xs">{b.status.replace("_", "-")}</span>
-                              {b.source === "manual" && <span className="ml-1 rounded-full border border-[#C9A8B8] px-2 py-0.5 text-xs">manual</span>}
+                              <Badge tone={STATUS_TONE[b.status] ?? "mauve"}>{b.status.replace("_", "-")}</Badge>
+                              {b.source === "manual" && <Badge tone="outline">manual</Badge>}
                             </p>
-                            <p className="text-sm opacity-70">{when(b.startAt)} to {time(b.endAt)}</p>
-                            {names && <p className="text-sm opacity-70">{names}</p>}
-                            <p className="text-sm opacity-70">
+                            <p className="text-sm text-plum/70">{b.phone}</p>
+                            {names && <p className="mt-1 text-sm">{names}</p>}
+                            <p className="mt-1 text-sm text-plum/70">
                               Total {inr(b.totalPaise)}, deposit paid {inr(paid)}
                               {refunded > 0 && `, refunded ${inr(refunded)}`}
                             </p>
-                            {b.notes && <p className="mt-1 text-sm opacity-70">Notes: {b.notes}</p>}
+                            {b.notes && <p className="mt-1 text-sm text-plum/70">Notes: {b.notes}</p>}
                           </div>
-                          <div className="flex shrink-0 flex-col items-end gap-2 text-sm">
-                            <a href={wa} target="_blank" rel="noreferrer" className="underline">WhatsApp</a>
+                          <div className="flex flex-wrap items-center gap-2 text-sm sm:w-44 sm:flex-col sm:items-stretch">
+                            <a href={wa} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">WhatsApp</a>
                             {b.status === "confirmed" && !future && (
                               <>
                                 <ConfirmButton action={markCompleted} value={b.id} label="Mark completed" message={`Mark ${b.name}'s booking as completed?`} />
@@ -206,12 +253,15 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                           </div>
                         </div>
                         {b.status === "confirmed" && future && (
-                          <details className="mt-3 text-sm">
-                            <summary className="cursor-pointer underline">Move to another time</summary>
-                            <form action={reschedule} className="mt-2 flex flex-wrap items-center gap-2">
+                          <details className="mt-3 border-t border-mauve/30 pt-3 text-sm">
+                            <summary className="cursor-pointer font-medium text-orchid underline underline-offset-4">Move to another time</summary>
+                            <form action={reschedule} className="mt-3 flex flex-wrap items-end gap-3">
                               <input type="hidden" name="id" value={b.id} />
-                              <input type="datetime-local" name="when" required aria-label="New date and time" className="rounded-lg border border-[#C9A8B8] bg-white p-2" />
-                              <button type="submit" className="rounded-full bg-[#BFA2DC] px-4 py-2 font-medium">Move</button>
+                              <div>
+                                <label htmlFor={`when-${b.id}`} className="label">New date and time</label>
+                                <input id={`when-${b.id}`} type="datetime-local" name="when" required className="field" />
+                              </div>
+                              <button type="submit" className="btn btn-primary btn-sm">Move booking</button>
                             </form>
                           </details>
                         )}

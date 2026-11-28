@@ -40,7 +40,9 @@ export default function AdminNav({ variant }: { variant: "side" | "bottom" }) {
             key={l.href}
             href={l.href}
             aria-current={active(l.href) ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition ${active(l.href) ? "bg-[#FFFCF4] text-[#4A355B]" : "text-[#FFFCF4]/80 hover:bg-white/10"}`}
+            className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ivoria ${
+              active(l.href) ? "bg-petal font-medium text-plum shadow-sm" : "text-ivoria/80 hover:bg-white/10 hover:text-ivoria"
+            }`}
           >
             <Icon name={l.icon} />
             {l.label}
@@ -50,13 +52,15 @@ export default function AdminNav({ variant }: { variant: "side" | "bottom" }) {
     );
   }
   return (
-    <nav aria-label="Admin" className="grid grid-cols-6">
+    <nav aria-label="Admin" className="grid grid-cols-6 gap-1 px-1">
       {adminLinks.map((l) => (
         <Link
           key={l.href}
           href={l.href}
           aria-current={active(l.href) ? "page" : undefined}
-          className={`flex flex-col items-center gap-0.5 px-1 py-2 text-[10px] ${active(l.href) ? "font-semibold text-[#4A355B]" : "text-[#4A355B]/60"}`}
+          className={`my-1 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-orchid ${
+            active(l.href) ? "bg-petal/40 font-semibold text-plum" : "text-plum/60 hover:bg-petal/20"
+          }`}
         >
           <Icon name={l.icon} />
           {l.label}

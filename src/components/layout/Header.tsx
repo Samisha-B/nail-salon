@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { navLinks, salon } from "@/config/salon";
+import BrandMark from "@/components/brand/BrandMark";
 
 const primary = "rounded-full bg-petal px-5 py-2 text-xs uppercase tracking-[0.2em] text-night transition hover:bg-ivoria focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ivoria active:scale-95";
 const secondary = "rounded-full border border-ivoria/50 px-5 py-2 text-xs uppercase tracking-[0.2em] text-ivoria transition hover:bg-ivoria hover:text-night focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ivoria active:scale-95";
@@ -16,8 +17,9 @@ export default function Header({ whatsappHref }: { whatsappHref: string }) {
     <header className="pointer-events-none fixed inset-x-0 top-3 z-[200] px-3 sm:top-4 sm:px-5">
       <div className={`pointer-events-auto relative mx-auto max-w-6xl ${open ? "rounded-3xl" : "rounded-full"} ${glass} transition-[border-radius]`}>
         <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" className="font-serif text-xl tracking-wide text-ivoria sm:text-2xl">
-            {salon.name}
+          <Link href="/" aria-label={`${salon.name}, home`} className="flex items-center gap-2.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivoria">
+            <BrandMark tone="dark" className="h-9 w-9 shrink-0" />
+            <span className="font-serif text-xl leading-none tracking-wide text-ivoria sm:text-2xl">{salon.name}</span>
           </Link>
 
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Main">

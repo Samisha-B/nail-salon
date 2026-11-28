@@ -20,29 +20,27 @@ export default async function Home() {
   return (
     <>
       <VideoHero whatsappHref={wa} />
+      {/* Thin gold seam between the two dark scenes, then a long soft fade from plum into the ivory sections. */}
+      <div aria-hidden="true" className="gold-line bg-plum" />
       <WorkFlythrough items={items} />
-      <ReelsCarousel reels={reels} />
+      <div aria-hidden="true" className="h-32 bg-gradient-to-b from-plum via-plum-soft/70 to-ivoria" />
+      <div style={{ background: "radial-gradient(ellipse 70% 50% at 50% 35%, rgba(191,162,220,0.18), transparent 70%)" }}>
+        <ReelsCarousel reels={reels} />
+      </div>
+      <div aria-hidden="true" className="gold-line" />
       <section className="bg-ivoria px-5 py-28 text-center">
         <p className="eyebrow mb-4 text-plum/70">Book your set</p>
-        <h2 className="font-serif text-[clamp(2.2rem,6vw,4.5rem)] font-light text-plum">
+        <h2 className="section-title text-plum">
           Ready for <em className="text-orchid">your</em> nails?
         </h2>
-        <p className="mx-auto mt-4 max-w-md text-plum/75">
+        <p className="mx-auto mt-5 max-w-md text-plum/75">
           Choose your services, pick a time and reserve your slot online with a small deposit.
         </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/book"
-            className="rounded-full bg-plum px-8 py-3 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-orchid focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum active:scale-95"
-          >
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/book" className="btn btn-primary btn-lg">
             Book an Appointment
           </Link>
-          <a
-            href={wa}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-full border border-plum/40 px-8 py-3 text-xs uppercase tracking-[0.25em] text-plum transition hover:bg-plum hover:text-ivoria focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum active:scale-95"
-          >
+          <a href={wa} target="_blank" rel="noreferrer" className="btn btn-secondary btn-lg">
             Book on WhatsApp
           </a>
         </div>

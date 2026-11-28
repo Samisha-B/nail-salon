@@ -2,106 +2,128 @@ import { asc } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { addOns, serviceCategories, services } from "@/db/schema";
 import ActionForm, { SubmitButton } from "@/components/admin/ActionForm";
+import DialogButton from "@/components/admin/DialogButton";
+import { ModalCancel } from "@/components/admin/Modal";
+import { Badge, Notice, PageHeader, Stat } from "@/components/admin/ui";
 import { addCategory, saveAddOn, saveService } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const input = "mt-1 w-full rounded-lg border border-[#C9A8B8] bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4A355B]";
-const rupees = (p: number) => `₹${(p / 100).toLocaleString("en-IN")}`;
+const rupees = (p: number) => `\u20b9${(p / 100).toLocaleString("en-IN")}`;
 
 type Cat = typeof serviceCategories.$inferSelect;
 type Svc = typeof services.$inferSelect;
 type AddOn = typeof addOns.$inferSelect;
 
-function Chip({ on }: { on: boolean }) {
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${on ? "bg-green-100 text-green-900" : "bg-[#C9A8B8]/40"}`}>
-      {on ? "Shown" : "Hidden"}
-    </span>
+    <fieldset className="grid gap-3 rounded-xl border border-mauve/50 p-4 sm:grid-cols-2">
+      <legend className="eyebrow px-2 text-[0.62rem] text-orchid">{title}</legend>
+      {children}
+    </fieldset>
   );
 }
 
 function ServiceForm({ cats, s }: { cats: Cat[]; s?: Svc }) {
+  const id = s ? `s${s.id}` : "new";
   return (
-    <ActionForm action={saveService} className="grid gap-3 sm:grid-cols-2" successText={s ? "Changes saved." : "Service added."} resetOnSuccess={!s}>
+    <ActionForm action={saveService} className="space-y-4" successText={s ? "Changes saved." : "Service added."} resetOnSuccess={!s}>
       {s && <input type="hidden" name="id" value={s.id} />}
-      <label className="text-xs sm:col-span-2">
-        Name
-        <input name="name" required defaultValue={s?.name} className={input} />
-      </label>
-      <label className="text-xs">
-        Category
-        <select name="categoryId" defaultValue={s?.categoryId} className={input}>
-          {cats.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-      </label>
-      <label className="text-xs">
-        Price (₹)
-        <input name="priceRupees" type="number" min="0" step="1" required defaultValue={s ? s.pricePaise / 100 : undefined} className={input} />
-      </label>
-      <label className="text-xs">
-        Duration (min)
-        <input name="durationMin" type="number" min="5" step="5" required defaultValue={s?.durationMin} className={input} />
-      </label>
-      <label className="text-xs">
-        Buffer after (min)
-        <input name="bufferMin" type="number" min="0" required defaultValue={s?.bufferMin ?? 10} className={input} />
-      </label>
-      <label className="text-xs">
-        Deposit type
-        <select name="depositType" defaultValue={s?.depositType ?? "percent"} className={input}>
-          <option value="percent">Percent of price</option>
-          <option value="fixed">Fixed amount (₹)</option>
-        </select>
-      </label>
-      <label className="text-xs">
-        Deposit value (% or ₹)
-        <input
-          name="depositValue"
-          type="number"
-          min="0"
-          required
-          defaultValue={s ? (s.depositType === "fixed" ? s.depositValue / 100 : s.depositValue) : 30}
-          className={input}
-        />
-      </label>
-      <label className="text-xs sm:col-span-2">
-        Description
-        <textarea name="description" rows={2} defaultValue={s?.description ?? ""} className={input} />
-      </label>
+      <Group title="Basic information">
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-name`}>Service name</label>
+          <input id={`${id}-name`} name="name" required defaultValue={s?.name} className="field" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-cat`}>Category</label>
+          <select id={`${id}-cat`} name="categoryId" defaultValue={s?.categoryId} className="field">
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-desc`}>Description</label>
+          <textarea id={`${id}-desc`} name="description" rows={3} defaultValue={s?.description ?? ""} className="field" />
+          <span className="hint">Shown to clients on the Services page.</span>
+        </div>
+      </Group>
+
+      <Group title="Pricing and time">
+        <div>
+          <label className="label" htmlFor={`${id}-price`}>Price (\u20b9)</label>
+          <input id={`${id}-price`} name="priceRupees" type="number" min="0" step="1" required defaultValue={s ? s.pricePaise / 100 : undefined} className="field" />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-dur`}>Duration (min)</label>
+          <input id={`${id}-dur`} name="durationMin" type="number" min="5" step="5" required defaultValue={s?.durationMin} className="field" />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-buf`}>Buffer after (min)</label>
+          <input id={`${id}-buf`} name="bufferMin" type="number" min="0" required defaultValue={s?.bufferMin ?? 10} className="field" />
+          <span className="hint">Time kept free before the next client.</span>
+        </div>
+      </Group>
+
+      <Group title="Deposit">
+        <div>
+          <label className="label" htmlFor={`${id}-dt`}>Deposit type</label>
+          <select id={`${id}-dt`} name="depositType" defaultValue={s?.depositType ?? "percent"} className="field">
+            <option value="percent">Percent of price</option>
+            <option value="fixed">Fixed amount (\u20b9)</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-dv`}>Deposit value (% or \u20b9)</label>
+          <input
+            id={`${id}-dv`}
+            name="depositValue"
+            type="number"
+            min="0"
+            required
+            defaultValue={s ? (s.depositType === "fixed" ? s.depositValue / 100 : s.depositValue) : 30}
+            className="field"
+          />
+        </div>
+      </Group>
+
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="active" defaultChecked={s?.active ?? true} /> Active (shown on site)
+        <input type="checkbox" name="active" defaultChecked={s?.active ?? true} className="h-4 w-4 accent-[#4A355B]" /> Active (shown on the website and in booking)
       </label>
-      <div className="sm:col-span-2">
-        <SubmitButton>{s ? "Save changes" : "Add service"}</SubmitButton>
+
+      <div className="flex justify-end gap-3 border-t border-mauve/30 pt-4">
+        <ModalCancel />
+        <SubmitButton pendingText={s ? "Saving..." : "Adding..."}>{s ? "Save changes" : "Add service"}</SubmitButton>
       </div>
     </ActionForm>
   );
 }
 
 function AddOnForm({ a }: { a?: AddOn }) {
+  const id = a ? `a${a.id}` : "newa";
   return (
-    <ActionForm action={saveAddOn} className="grid gap-3 sm:grid-cols-3" successText={a ? "Changes saved." : "Add-on added."} resetOnSuccess={!a}>
+    <ActionForm action={saveAddOn} className="space-y-4" successText={a ? "Changes saved." : "Add-on added."} resetOnSuccess={!a}>
       {a && <input type="hidden" name="id" value={a.id} />}
-      <label className="text-xs">
-        Name
-        <input name="name" required defaultValue={a?.name} className={input} />
-      </label>
-      <label className="text-xs">
-        Price (₹)
-        <input name="priceRupees" type="number" min="0" required defaultValue={a ? a.pricePaise / 100 : undefined} className={input} />
-      </label>
-      <label className="text-xs">
-        Extra time (min)
-        <input name="durationMin" type="number" min="0" required defaultValue={a?.durationMin ?? 0} className={input} />
-      </label>
+      <Group title="Add-on details">
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-name`}>Name</label>
+          <input id={`${id}-name`} name="name" required defaultValue={a?.name} className="field" />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-price`}>Price (\u20b9)</label>
+          <input id={`${id}-price`} name="priceRupees" type="number" min="0" required defaultValue={a ? a.pricePaise / 100 : undefined} className="field" />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-dur`}>Extra time (min)</label>
+          <input id={`${id}-dur`} name="durationMin" type="number" min="0" required defaultValue={a?.durationMin ?? 0} className="field" />
+        </div>
+      </Group>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="active" defaultChecked={a?.active ?? true} /> Active
+        <input type="checkbox" name="active" defaultChecked={a?.active ?? true} className="h-4 w-4 accent-[#4A355B]" /> Active
       </label>
-      <div className="sm:col-span-3">
-        <SubmitButton>{a ? "Save" : "Add add-on"}</SubmitButton>
+      <div className="flex justify-end gap-3 border-t border-mauve/30 pt-4">
+        <ModalCancel />
+        <SubmitButton>{a ? "Save changes" : "Add add-on"}</SubmitButton>
       </div>
     </ActionForm>
   );
@@ -124,97 +146,120 @@ export default async function ServicesAdminPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
-      <div>
-        <h1 className="font-serif text-3xl">Services</h1>
-        <p className="text-sm opacity-70">{svcs.length} services in {cats.length} categories, {adds.length} add-ons. Changes appear on the website straight away.</p>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title="Services"
+        description="The treatments clients can book. Changes appear on the website and in booking straight away."
+        actions={
+          <>
+            <DialogButton label="Add category" title="Add a category" className="btn btn-secondary btn-sm">
+              <ActionForm action={addCategory} className="space-y-4" successText="Category added." resetOnSuccess>
+                <div>
+                  <label className="label" htmlFor="cat-name">Category name</label>
+                  <input id="cat-name" name="name" required placeholder="For example, Gel" className="field" />
+                </div>
+                <div className="flex justify-end gap-3 border-t border-mauve/30 pt-4">
+                  <ModalCancel />
+                  <SubmitButton pendingText="Adding...">Add category</SubmitButton>
+                </div>
+              </ActionForm>
+            </DialogButton>
+            <DialogButton label="Add add-on" title="Add an add-on" className="btn btn-secondary btn-sm">
+              <AddOnForm />
+            </DialogButton>
+            {cats.length > 0 && (
+              <DialogButton label="+ Add service" title="Add a service" className="btn btn-primary btn-sm" wide>
+                <ServiceForm cats={cats} />
+              </DialogButton>
+            )}
+          </>
+        }
+      />
+
+      {error && <Notice tone="bad">Could not load services right now. Check your connection and refresh the page.</Notice>}
+
+      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Services" value={svcs.length} />
+        <Stat label="Shown on site" value={svcs.filter((s) => s.active).length} />
+        <Stat label="Categories" value={cats.length} />
+        <Stat label="Add-ons" value={adds.length} />
       </div>
 
-      {error && (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-          Could not load services right now. Check your connection and refresh the page.
+      {cats.length === 0 ? (
+        !error && (
+          <div className="rounded-2xl border border-dashed border-mauve p-10 text-center">
+            <p className="font-serif text-2xl">No categories yet</p>
+            <p className="mt-1 text-sm text-plum/70">Add a category first, then you can add services to it.</p>
+          </div>
+        )
+      ) : (
+        <div className="space-y-8">
+          {cats.map((c) => {
+            const list = svcs.filter((s) => s.categoryId === c.id);
+            return (
+              <section key={c.id} aria-label={c.name}>
+                <h2 className="mb-3 flex items-baseline gap-3 font-serif text-2xl font-medium">
+                  {c.name}
+                  <span className="text-sm font-normal text-plum/60">{list.length}</span>
+                </h2>
+                {list.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-mauve/60 p-4 text-sm text-plum/60">No services in this category yet.</p>
+                ) : (
+                  <ul className="divide-y divide-mauve/30 overflow-hidden rounded-2xl border border-mauve/40 bg-white">
+                    {list.map((s) => (
+                      <li key={s.id} className="flex flex-wrap items-center gap-4 p-4 transition hover:bg-petal/10">
+                        <div className="min-w-0 flex-1">
+                          <p className={`flex flex-wrap items-center gap-2 font-medium ${s.active ? "" : "opacity-60"}`}>
+                            {s.name}
+                            <Badge tone={s.active ? "green" : "mauve"}>{s.active ? "Shown" : "Hidden"}</Badge>
+                          </p>
+                          {s.description && <p className="mt-0.5 line-clamp-1 text-sm text-plum/65">{s.description}</p>}
+                        </div>
+                        <div className="text-right">
+                          <p className="font-serif text-2xl leading-none">{rupees(s.pricePaise)}</p>
+                          <p className="mt-1 text-xs text-plum/60">
+                            {s.durationMin} min \u00b7 deposit {s.depositType === "fixed" ? rupees(s.depositValue) : `${s.depositValue}%`}
+                          </p>
+                        </div>
+                        <DialogButton label="Edit" title={`Edit ${s.name}`} className="btn btn-secondary btn-sm" wide>
+                          <ServiceForm cats={cats} s={s} />
+                        </DialogButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
-      <section className="rounded-2xl bg-[#C9A8B8]/20 p-5">
-        <h2 className="mb-3 font-serif text-xl">Add a category</h2>
-        <ActionForm action={addCategory} className="flex flex-wrap items-end gap-3" successText="Category added." resetOnSuccess>
-          <label className="min-w-[12rem] flex-1 text-xs">
-            Category name
-            <input name="name" required placeholder="For example, Gel" className={input} />
-          </label>
-          <SubmitButton pendingText="Adding...">Add</SubmitButton>
-        </ActionForm>
-      </section>
-
-      {cats.length === 0 ? (
-        !error && <p className="rounded-xl border border-dashed border-[#C9A8B8] p-5 text-sm opacity-70">Add a category first, then you can add services to it.</p>
-      ) : (
-        <section className="rounded-2xl bg-[#BFA2DC]/20 p-5">
-          <h2 className="mb-3 font-serif text-xl">Add a service</h2>
-          <ServiceForm cats={cats} />
-        </section>
-      )}
-
-      {cats.map((c) => {
-        const list = svcs.filter((s) => s.categoryId === c.id);
-        return (
-          <section key={c.id}>
-            <h2 className="mb-3 font-serif text-xl">{c.name} <span className="text-sm opacity-60">({list.length})</span></h2>
-            {list.length === 0 ? (
-              <p className="text-sm opacity-60">No services yet.</p>
-            ) : (
-              <ul className="space-y-2">
-                {list.map((s) => (
-                  <li key={s.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
-                    <details>
-                      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
-                        <span className="flex items-center gap-2">
-                          <span className={s.active ? "" : "opacity-50"}>{s.name}</span>
-                          <Chip on={s.active} />
-                        </span>
-                        <span className="text-sm">{rupees(s.pricePaise)} · {s.durationMin} min</span>
-                      </summary>
-                      <div className="mt-4">
-                        <ServiceForm cats={cats} s={s} />
-                      </div>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        );
-      })}
-
-      <section>
-        <h2 className="mb-3 font-serif text-xl">Add-ons <span className="text-sm opacity-60">({adds.length})</span></h2>
+      <section className="mt-10" aria-label="Add-ons">
+        <h2 className="mb-3 flex items-baseline gap-3 font-serif text-2xl font-medium">
+          Add-ons
+          <span className="text-sm font-normal text-plum/60">{adds.length}</span>
+        </h2>
         {adds.length === 0 ? (
-          <p className="mb-4 text-sm opacity-60">No add-ons yet.</p>
+          <p className="rounded-xl border border-dashed border-mauve/60 p-4 text-sm text-plum/60">No add-ons yet.</p>
         ) : (
-          <ul className="mb-4 space-y-2">
+          <ul className="divide-y divide-mauve/30 overflow-hidden rounded-2xl border border-mauve/40 bg-white">
             {adds.map((a) => (
-              <li key={a.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
-                <details>
-                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
-                    <span className="flex items-center gap-2">
-                      <span className={a.active ? "" : "opacity-50"}>{a.name}</span>
-                      <Chip on={a.active} />
-                    </span>
-                    <span className="text-sm">{rupees(a.pricePaise)} · +{a.durationMin} min</span>
-                  </summary>
-                  <div className="mt-4">
-                    <AddOnForm a={a} />
-                  </div>
-                </details>
+              <li key={a.id} className="flex flex-wrap items-center gap-4 p-4 transition hover:bg-petal/10">
+                <p className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 font-medium ${a.active ? "" : "opacity-60"}`}>
+                  {a.name}
+                  <Badge tone={a.active ? "green" : "mauve"}>{a.active ? "Shown" : "Hidden"}</Badge>
+                </p>
+                <div className="text-right">
+                  <p className="font-serif text-2xl leading-none">{rupees(a.pricePaise)}</p>
+                  <p className="mt-1 text-xs text-plum/60">+{a.durationMin} min</p>
+                </div>
+                <DialogButton label="Edit" title={`Edit ${a.name}`} className="btn btn-secondary btn-sm">
+                  <AddOnForm a={a} />
+                </DialogButton>
               </li>
             ))}
           </ul>
         )}
-        <div className="rounded-2xl bg-[#BFA2DC]/20 p-5">
-          <h3 className="mb-3 font-serif text-lg">Add an add-on</h3>
-          <AddOnForm />
-        </div>
       </section>
     </div>
   );

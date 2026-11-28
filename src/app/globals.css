@@ -1,13 +1,16 @@
 @import "tailwindcss";
 
-/* Brand palette (Jia's Nailroom brand board): Petal Moon, Velvet Plum, Ivoria, Dusty Mauve, plus the gold of the logo ribbon.
-   "night" is an alias of Velvet Plum so every dark surface on the site uses the brand plum, not an extra colour.
-   "orchid" is a deeper Petal Moon used only for accent TEXT on light (ivoria) backgrounds, where the pale petal
-   lavender is too faint to read. Use petal/mauve for text on plum, and plum or orchid for text on ivoria. */
+/* Brand palette (Jia's Nailroom brand board): Petal Moon #BFA2DC, Velvet Plum #4A355B, Ivoria #FFFCF4, Dusty Mauve #C9A8B8,
+   plus the fine gold of the logo ribbon. "night" is an alias of Velvet Plum.
+   orchid = a deeper Petal Moon, used only for accent TEXT and hover on light backgrounds where pale petal is too faint.
+   plum-deep / plum-soft = tonal steps of Velvet Plum, used only to give dark sections depth.
+   Rule of thumb: ivoria is the canvas, plum is type and dark moments, petal is the accent, mauve is supporting, gold is hairlines. */
 @theme inline {
   --color-petal: #bfa2dc;
   --color-orchid: #7b5ba6;
   --color-plum: #4a355b;
+  --color-plum-deep: #3c2b4a;
+  --color-plum-soft: #57416b;
   --color-ivoria: #fffcf4;
   --color-mauve: #c9a8b8;
   --color-gold: #c8a96a;
@@ -25,6 +28,7 @@ body {
   background: var(--color-ivoria);
   color: var(--color-plum);
   font-family: var(--font-sans);
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -33,6 +37,16 @@ body {
   color: var(--color-plum);
 }
 
+@layer base {
+  /* Serif for headings everywhere, sans for everything else. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+  p { text-wrap: pretty; }
+}
+
+/* Small uppercase labels: section labels, categories, navigation. */
 .eyebrow {
   font-size: 0.72rem;
   letter-spacing: 0.32em;
@@ -42,6 +56,91 @@ body {
 .gold-line {
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+}
+
+/* Type scale for the public site. */
+.display-title {
+  font-family: var(--font-serif);
+  font-weight: 300;
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+  font-size: clamp(2.8rem, 8vw, 7rem);
+}
+.section-title {
+  font-family: var(--font-serif);
+  font-weight: 300;
+  line-height: 1.05;
+  font-size: clamp(2.2rem, 5.5vw, 4.25rem);
+}
+
+/* One button system and one input system, shared by the public site and the admin. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    padding: 0.8rem 1.5rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.1s;
+  }
+  .btn:focus-visible { outline: 2px solid var(--color-orchid); outline-offset: 3px; }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled, .btn[aria-busy="true"] { opacity: 0.55; cursor: not-allowed; }
+  .btn-sm { padding: 0.6rem 1.1rem; letter-spacing: 0.16em; }
+  .btn-lg { padding: 1.05rem 2.2rem; }
+  .btn-primary { background: var(--color-plum); color: var(--color-ivoria); }
+  .btn-primary:hover:not(:disabled) { background: var(--color-orchid); }
+  .btn-accent { background: var(--color-petal); color: var(--color-plum); }
+  .btn-accent:hover:not(:disabled) { background: var(--color-ivoria); }
+  .btn-secondary { background: transparent; color: var(--color-plum); border-color: color-mix(in srgb, var(--color-plum) 35%, transparent); }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-plum); color: var(--color-ivoria); border-color: var(--color-plum); }
+  .btn-light { background: transparent; color: var(--color-ivoria); border-color: color-mix(in srgb, var(--color-ivoria) 45%, transparent); }
+  .btn-light:hover:not(:disabled) { background: var(--color-ivoria); color: var(--color-plum); }
+  .btn-light:focus-visible { outline-color: var(--color-ivoria); }
+  .btn-danger { background: transparent; color: #8f2d2d; border-color: #d9a3a3; }
+  .btn-danger:hover:not(:disabled) { background: #8f2d2d; color: var(--color-ivoria); border-color: #8f2d2d; }
+
+  .label { display: block; margin-bottom: 0.35rem; font-size: 0.78rem; font-weight: 500; color: var(--color-plum); }
+  .hint { display: block; margin-top: 0.3rem; font-size: 0.75rem; color: color-mix(in srgb, var(--color-plum) 65%, transparent); }
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 2.6rem;
+    border: 1px solid var(--color-mauve);
+    border-radius: 0.65rem;
+    background: #fff;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.9rem;
+    color: var(--color-plum);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field::placeholder { color: color-mix(in srgb, var(--color-plum) 50%, transparent); }
+  .field:hover { border-color: var(--color-orchid); }
+  .field:focus-visible {
+    outline: none;
+    border-color: var(--color-orchid);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-petal) 55%, transparent);
+  }
+  .field:disabled { background: color-mix(in srgb, var(--color-mauve) 18%, white); cursor: not-allowed; }
+  .field[aria-invalid="true"] { border-color: #b24a4a; }
+  textarea.field { min-height: 5rem; resize: vertical; }
+  select.field {
+    appearance: none;
+    padding-right: 2.3rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234A355B' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
