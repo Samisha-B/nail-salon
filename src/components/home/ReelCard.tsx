@@ -14,6 +14,7 @@ type Props = { reel: Reel; index: number; isActive: boolean; playing: boolean };
 export default function ReelCard({ reel, index, isActive, playing }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const shouldPlay = isActive && playing;
+  const linkOnly = Boolean(reel.href && !reel.src);
 
   useEffect(() => {
     const v = video.current;
@@ -27,7 +28,11 @@ export default function ReelCard({ reel, index, isActive, playing }: Props) {
       className="relative h-full w-full overflow-hidden rounded-[1.6rem] bg-plum ring-1 ring-gold/50 shadow-[0_40px_70px_-25px_rgba(34,17,47,0.7)]"
       style={{ background: tones[index % tones.length] }}
     >
-      {reel.src ? (
+      {reel.poster && !reel.src && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={reel.poster} alt={reel.caption || "Client reel"} draggable={false} className="absolute inset-0 h-full w-full object-cover" />
+      )}
+      {reel.src && (
         <video
           ref={video}
           src={reel.src}
@@ -38,10 +43,6 @@ export default function ReelCard({ reel, index, isActive, playing }: Props) {
           preload="metadata"
           className="absolute inset-0 h-full w-full object-cover"
         />
-      ) : (
-        <div className="absolute inset-0 flex items-center justify-center text-ivoria/30">
-          <span className="eyebrow text-[0.6rem]">Reel placeholder</span>
-        </div>
       )}
 
       <div className="absolute inset-x-0 top-0 flex items-center justify-between p-4 text-ivoria">
@@ -50,22 +51,27 @@ export default function ReelCard({ reel, index, isActive, playing }: Props) {
       </div>
 
       {!shouldPlay && (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ivoria/25 backdrop-blur-md ring-1 ring-ivoria/50">
             <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7 fill-ivoria" aria-hidden="true">
               <path d="M8 5v14l11-7z" />
             </svg>
           </span>
+          {linkOnly && <span className="eyebrow text-[0.6rem] text-ivoria">Opens Instagram</span>}
         </div>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent p-4 pt-14 text-ivoria">
-        <div className="flex items-center gap-2">
-          <span className="h-7 w-7 rounded-full bg-petal ring-1 ring-gold/60" />
-          <span className="text-sm font-medium">{reel.handle}</span>
+      {(reel.handle || reel.caption) && (
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent p-4 pt-14 text-ivoria">
+          {reel.handle && (
+            <div className="flex items-center gap-2">
+              <span className="h-7 w-7 rounded-full bg-petal ring-1 ring-gold/60" />
+              <span className="text-sm font-medium">{reel.handle}</span>
+            </div>
+          )}
+          {reel.caption && <p className="mt-2 text-xs opacity-85">{reel.caption}</p>}
         </div>
-        <p className="mt-2 text-xs opacity-85">{reel.caption}</p>
-      </div>
+      )}
     </div>
   );
 }

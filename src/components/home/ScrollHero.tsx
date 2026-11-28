@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import MediaTile from "@/components/ui/MediaTile";
-import { workItems } from "@/data/work";
+import type { WorkItem } from "@/data/work";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,7 +20,7 @@ const slots = [
   { x: 44, y: 4, z: 60, r: 5, w: 24, blur: 0 },
 ];
 
-export default function ScrollHero() {
+export default function ScrollHero({ items }: { items: WorkItem[] }) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -79,17 +79,17 @@ export default function ScrollHero() {
     );
 
     return () => mm.revert();
-  }, []);
+  }, [items]);
 
   return (
-    <section ref={root} className="relative bg-night text-ivoria" style={{ height: "450vh" }}>
+    <section ref={root} className="relative bg-night text-ivoria" style={{ height: items.length ? "450vh" : "100vh" }}>
       <div className="sticky top-0 h-screen overflow-hidden" style={{ perspective: "1100px" }}>
         <div
           className="pointer-events-none absolute inset-0"
           style={{ background: "radial-gradient(ellipse at center, rgba(74,53,91,0.55), transparent 65%)" }}
         />
 
-        {workItems.slice(0, slots.length).map((w, i) => {
+        {items.slice(0, slots.length).map((w, i) => {
           const s = slots[i];
           return (
             <div
@@ -115,9 +115,11 @@ export default function ScrollHero() {
           <p className="eyebrow mt-8 text-mauve/80">Jia&apos;s Nailroom &middot; Amritsar</p>
         </div>
 
-        <p data-hint className="eyebrow absolute bottom-8 left-1/2 z-30 -translate-x-1/2 text-mauve">
-          Keep scrolling
-        </p>
+        {items.length > 0 && (
+          <p data-hint className="eyebrow absolute bottom-8 left-1/2 z-30 -translate-x-1/2 text-mauve">
+            Keep scrolling
+          </p>
+        )}
       </div>
     </section>
   );

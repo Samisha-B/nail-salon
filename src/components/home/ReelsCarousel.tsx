@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import gsap from "gsap";
-import { reels } from "@/data/reels";
+import type { Reel } from "@/data/reels";
 import ReelCard from "./ReelCard";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -11,7 +11,7 @@ gsap.registerPlugin(ScrollTrigger);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const spacingFor = (w: number) => (w < 640 ? 150 : w < 1024 ? 230 : 300);
 
-export default function ReelsCarousel() {
+export default function ReelsCarousel({ reels }: { reels: Reel[] }) {
   const n = reels.length;
   const section = useRef<HTMLElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -24,6 +24,7 @@ export default function ReelsCarousel() {
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
+    if (n === 0) return;
     const isReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setReduced(isReduced);
 
@@ -85,6 +86,11 @@ export default function ReelsCarousel() {
     drag.current += clamp(idx, 0, n - 1) - total();
     setPlaying(false);
   };
+  const activate = () => {
+    const r = reels[Math.round(pos.current)];
+    if (r && r.href && !r.src) window.open(r.href, "_blank", "noopener,noreferrer");
+    else setPlaying((p) => !p);
+  };
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const card = (e.target as HTMLElement).closest("[data-reel]");
@@ -110,7 +116,7 @@ export default function ReelsCarousel() {
     i.down = false;
     if (i.moved < 6) {
       drag.current = i.startDrag;
-      if (i.idx === Math.round(pos.current)) setPlaying((p) => !p);
+      if (i.idx === Math.round(pos.current)) activate();
       else if (i.idx >= 0) goTo(i.idx);
     } else {
       snap();
@@ -120,8 +126,10 @@ export default function ReelsCarousel() {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowRight") goTo(Math.round(total()) + 1);
     if (e.key === "ArrowLeft") goTo(Math.round(total()) - 1);
-    if (e.key === " " || e.key === "Enter") setPlaying((p) => !p);
+    if (e.key === " " || e.key === "Enter") activate();
   };
+
+  if (n === 0) return null;
 
   return (
     <section ref={section} className="relative bg-ivoria" style={{ height: reduced ? "auto" : "300vh" }}>
