@@ -52,7 +52,10 @@ export default async function GalleryAdminPage() {
           <div className="sm:col-span-2">
             <UploadField name="url" bucket="gallery" required accept="image/jpeg,image/png,image/webp" label="Photo (JPG, PNG or WebP, up to 5 MB)" />
           </div>
-          <label className="text-xs sm:col-span-2">Description (for accessibility and search)<input name="alt" required className={input} /></label>
+          <label className="text-xs sm:col-span-2">
+            Description (at least 3 characters, for accessibility and search)
+            <input name="alt" required minLength={3} maxLength={200} placeholder="For example, Pink chrome almond set" className={input} />
+          </label>
           <label className="text-xs">Category<CatSelect /></label>
           <label className="text-xs">Order (smaller shows first)<input name="sortOrder" type="number" min="0" defaultValue={0} className={input} /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="inHero" defaultChecked /> Show in home page scene</label>
@@ -75,7 +78,7 @@ export default async function GalleryAdminPage() {
                 </summary>
                 <ActionForm action={updateGalleryItem} className="mt-4 grid gap-3 sm:grid-cols-2" successText="Changes saved.">
                   <input type="hidden" name="id" value={g.id} />
-                  <label className="text-xs sm:col-span-2">Description<input name="alt" required defaultValue={g.alt} className={input} /></label>
+                  <label className="text-xs sm:col-span-2">Description (at least 3 characters)<input name="alt" required minLength={3} maxLength={200} defaultValue={g.alt} className={input} /></label>
                   <label className="text-xs">Category<CatSelect value={g.categoryId} /></label>
                   <label className="text-xs">Order<input name="sortOrder" type="number" min="0" defaultValue={g.sortOrder} className={input} /></label>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="inHero" defaultChecked={g.inHero} /> In home page scene</label>
