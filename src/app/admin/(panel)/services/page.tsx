@@ -1,21 +1,29 @@
 import { asc } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { addOns, serviceCategories, services } from "@/db/schema";
+import ActionForm, { SubmitButton } from "@/components/admin/ActionForm";
 import { addCategory, saveAddOn, saveService } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const input = "mt-1 w-full rounded-lg border border-[#C9A8B8] bg-white px-3 py-2 text-sm";
-const btn = "rounded-full bg-[#4A355B] px-5 py-2 text-xs uppercase tracking-widest text-[#FFFCF4]";
+const input = "mt-1 w-full rounded-lg border border-[#C9A8B8] bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4A355B]";
 const rupees = (p: number) => `₹${(p / 100).toLocaleString("en-IN")}`;
 
 type Cat = typeof serviceCategories.$inferSelect;
 type Svc = typeof services.$inferSelect;
 type AddOn = typeof addOns.$inferSelect;
 
+function Chip({ on }: { on: boolean }) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${on ? "bg-green-100 text-green-900" : "bg-[#C9A8B8]/40"}`}>
+      {on ? "Shown" : "Hidden"}
+    </span>
+  );
+}
+
 function ServiceForm({ cats, s }: { cats: Cat[]; s?: Svc }) {
   return (
-    <form action={saveService} className="grid gap-3 sm:grid-cols-2">
+    <ActionForm action={saveService} className="grid gap-3 sm:grid-cols-2" successText={s ? "Changes saved." : "Service added."} resetOnSuccess={!s}>
       {s && <input type="hidden" name="id" value={s.id} />}
       <label className="text-xs sm:col-span-2">
         Name
@@ -67,15 +75,15 @@ function ServiceForm({ cats, s }: { cats: Cat[]; s?: Svc }) {
         <input type="checkbox" name="active" defaultChecked={s?.active ?? true} /> Active (shown on site)
       </label>
       <div className="sm:col-span-2">
-        <button className={btn}>{s ? "Save changes" : "Add service"}</button>
+        <SubmitButton>{s ? "Save changes" : "Add service"}</SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
 function AddOnForm({ a }: { a?: AddOn }) {
   return (
-    <form action={saveAddOn} className="grid gap-3 sm:grid-cols-3">
+    <ActionForm action={saveAddOn} className="grid gap-3 sm:grid-cols-3" successText={a ? "Changes saved." : "Add-on added."} resetOnSuccess={!a}>
       {a && <input type="hidden" name="id" value={a.id} />}
       <label className="text-xs">
         Name
@@ -93,9 +101,9 @@ function AddOnForm({ a }: { a?: AddOn }) {
         <input type="checkbox" name="active" defaultChecked={a?.active ?? true} /> Active
       </label>
       <div className="sm:col-span-3">
-        <button className={btn}>{a ? "Save" : "Add add-on"}</button>
+        <SubmitButton>{a ? "Save" : "Add add-on"}</SubmitButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -104,28 +112,55 @@ export default async function ServicesAdminPage() {
   let cats: Cat[] = [];
   let svcs: Svc[] = [];
   let adds: AddOn[] = [];
+  let error = false;
   try {
     cats = await db.select().from(serviceCategories).orderBy(asc(serviceCategories.sortOrder), asc(serviceCategories.name));
     svcs = await db.select().from(services).orderBy(asc(services.sortOrder), asc(services.name));
     adds = await db.select().from(addOns).orderBy(asc(addOns.sortOrder), asc(addOns.name));
+  } catch {
+    error = true;
   } finally {
     await close();
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-10">
-      <h1 className="font-serif text-3xl">Services</h1>
+    <div className="mx-auto max-w-4xl space-y-10">
+      <div>
+        <h1 className="font-serif text-3xl">Services</h1>
+        <p className="text-sm opacity-70">{svcs.length} services in {cats.length} categories, {adds.length} add-ons. Changes appear on the website straight away.</p>
+      </div>
 
-      <section className="rounded-2xl bg-[#BFA2DC]/20 p-5">
-        <h2 className="mb-3 font-serif text-xl">Add a service</h2>
-        <ServiceForm cats={cats} />
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          Could not load services right now. Check your connection and refresh the page.
+        </div>
+      )}
+
+      <section className="rounded-2xl bg-[#C9A8B8]/20 p-5">
+        <h2 className="mb-3 font-serif text-xl">Add a category</h2>
+        <ActionForm action={addCategory} className="flex flex-wrap items-end gap-3" successText="Category added." resetOnSuccess>
+          <label className="min-w-[12rem] flex-1 text-xs">
+            Category name
+            <input name="name" required placeholder="For example, Gel" className={input} />
+          </label>
+          <SubmitButton pendingText="Adding...">Add</SubmitButton>
+        </ActionForm>
       </section>
+
+      {cats.length === 0 ? (
+        !error && <p className="rounded-xl border border-dashed border-[#C9A8B8] p-5 text-sm opacity-70">Add a category first, then you can add services to it.</p>
+      ) : (
+        <section className="rounded-2xl bg-[#BFA2DC]/20 p-5">
+          <h2 className="mb-3 font-serif text-xl">Add a service</h2>
+          <ServiceForm cats={cats} />
+        </section>
+      )}
 
       {cats.map((c) => {
         const list = svcs.filter((s) => s.categoryId === c.id);
         return (
           <section key={c.id}>
-            <h2 className="mb-3 font-serif text-xl">{c.name}</h2>
+            <h2 className="mb-3 font-serif text-xl">{c.name} <span className="text-sm opacity-60">({list.length})</span></h2>
             {list.length === 0 ? (
               <p className="text-sm opacity-60">No services yet.</p>
             ) : (
@@ -133,8 +168,11 @@ export default async function ServicesAdminPage() {
                 {list.map((s) => (
                   <li key={s.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
                     <details>
-                      <summary className="flex cursor-pointer items-center justify-between gap-3">
-                        <span className={s.active ? "" : "opacity-50"}>{s.name}{s.active ? "" : " (hidden)"}</span>
+                      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
+                        <span className="flex items-center gap-2">
+                          <span className={s.active ? "" : "opacity-50"}>{s.name}</span>
+                          <Chip on={s.active} />
+                        </span>
                         <span className="text-sm">{rupees(s.pricePaise)} · {s.durationMin} min</span>
                       </summary>
                       <div className="mt-4">
@@ -150,33 +188,33 @@ export default async function ServicesAdminPage() {
       })}
 
       <section>
-        <h2 className="mb-3 font-serif text-xl">Add-ons</h2>
-        <ul className="mb-4 space-y-2">
-          {adds.map((a) => (
-            <li key={a.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
-              <details>
-                <summary className="flex cursor-pointer items-center justify-between gap-3">
-                  <span className={a.active ? "" : "opacity-50"}>{a.name}{a.active ? "" : " (hidden)"}</span>
-                  <span className="text-sm">{rupees(a.pricePaise)} · +{a.durationMin} min</span>
-                </summary>
-                <div className="mt-4">
-                  <AddOnForm a={a} />
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-3 font-serif text-xl">Add-ons <span className="text-sm opacity-60">({adds.length})</span></h2>
+        {adds.length === 0 ? (
+          <p className="mb-4 text-sm opacity-60">No add-ons yet.</p>
+        ) : (
+          <ul className="mb-4 space-y-2">
+            {adds.map((a) => (
+              <li key={a.id} className="rounded-xl border border-[#C9A8B8]/60 bg-white p-4">
+                <details>
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3">
+                    <span className="flex items-center gap-2">
+                      <span className={a.active ? "" : "opacity-50"}>{a.name}</span>
+                      <Chip on={a.active} />
+                    </span>
+                    <span className="text-sm">{rupees(a.pricePaise)} · +{a.durationMin} min</span>
+                  </summary>
+                  <div className="mt-4">
+                    <AddOnForm a={a} />
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="rounded-2xl bg-[#BFA2DC]/20 p-5">
+          <h3 className="mb-3 font-serif text-lg">Add an add-on</h3>
           <AddOnForm />
         </div>
-      </section>
-
-      <section className="rounded-2xl bg-[#C9A8B8]/20 p-5">
-        <h2 className="mb-3 font-serif text-xl">Add a category</h2>
-        <form action={addCategory} className="flex gap-3">
-          <input name="name" required placeholder="Category name" className={input} />
-          <button className={btn}>Add</button>
-        </form>
       </section>
     </div>
   );
