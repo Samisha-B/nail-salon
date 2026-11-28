@@ -10,11 +10,12 @@ type Props = {
   className?: string;
   successText?: string;
   resetOnSuccess?: boolean;
+  onSuccess?: () => void;
 };
 
 // Wraps a server action form: shows a saving state, a success or error message, and optionally clears the form
 // (the form is remounted, so upload fields and other child state are cleared too).
-export default function ActionForm({ action, children, className, successText = "Saved.", resetOnSuccess = false }: Props) {
+export default function ActionForm({ action, children, className, successText = "Saved.", resetOnSuccess = false, onSuccess }: Props) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [nonce, setNonce] = useState(0);
   const [pending, start] = useTransition();
@@ -31,6 +32,7 @@ export default function ActionForm({ action, children, className, successText = 
               await action(fd);
               setMsg({ ok: true, text: successText });
               if (resetOnSuccess) setNonce((n) => n + 1);
+              onSuccess?.();
             } catch (e) {
               const digest = (e as { digest?: unknown }).digest;
               if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) throw e;
