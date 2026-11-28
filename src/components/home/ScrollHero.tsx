@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import MediaTile from "@/components/ui/MediaTile";
+import { salon } from "@/config/salon";
 import type { WorkItem } from "@/data/work";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -31,7 +33,10 @@ const slots = [
   { x: 10, y: 38, z: -950, zEnd: 900, r: -2, rEnd: -4, w: 12, blur: 8, at: 0.25, d: 0.75 },
 ];
 
-export default function ScrollHero({ items }: { items: WorkItem[] }) {
+// The first screen of the homepage. The scrubbed video fills the pinned stage from the very first frame. The brand
+// headline and booking buttons sit on top of it, then fade away as you scroll while the photos fly toward you and
+// the "Selected work" line fades in.
+export default function ScrollHero({ items, whatsappHref }: { items: WorkItem[]; whatsappHref: string }) {
   const root = useRef<HTMLElement>(null);
   const [videoOk, setVideoOk] = useState(true);
 
@@ -58,6 +63,8 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
         const cards = Array.from(el.querySelectorAll<HTMLElement>("[data-card]"));
         const floats = Array.from(el.querySelectorAll<HTMLElement>("[data-float]"));
         const hint = el.querySelector<HTMLElement>("[data-hint]");
+        const intro = el.querySelector<HTMLElement>("[data-intro]");
+        const headline = el.querySelector<HTMLElement>("[data-headline]");
         const keep = small ? 4 : slots.length;
 
         cards.forEach((card, i) => {
@@ -77,7 +84,7 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
           });
         });
 
-        // Reduced motion: no pinning, no scrubbing. A still composition with the headline.
+        // Reduced motion: no pinning, no scrubbing. A still first screen with the intro and booking buttons.
         if (reduce) {
           el.style.height = "100vh";
           return () => {
@@ -124,6 +131,13 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
           tl.to(card, { z, rotation: s.rEnd, filter: "blur(0px)", ease: "power1.in", duration: s.d }, s.at);
           tl.to(card, { opacity: 0, ease: "none", duration: 0.06 }, Math.max(s.at, end - 0.06));
         });
+
+        // Intro fades up and away early, then the Selected work headline fades in.
+        if (intro) tl.to(intro, { autoAlpha: 0, y: -50, ease: "none", duration: 0.14 }, 0.06);
+        if (headline) {
+          gsap.set(headline, { autoAlpha: 0 });
+          tl.to(headline, { autoAlpha: 1, ease: "none", duration: 0.12 }, 0.4);
+        }
         if (hint) tl.to(hint, { opacity: 0, ease: "none", duration: 0.1 }, 0);
 
         if (!small) {
@@ -147,7 +161,7 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
   return (
     <section
       ref={root}
-      aria-label="Selected work"
+      aria-label="Jia's Nailroom introduction and selected work"
       className={`relative bg-night text-ivoria ${items.length ? "h-[320vh] md:h-[450vh]" : "h-screen"}`}
     >
       <div
@@ -171,7 +185,7 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
         <div className="pointer-events-none absolute inset-0 bg-night/55" />
         <div
           className="pointer-events-none absolute inset-0"
-          style={{ background: "radial-gradient(ellipse at center, rgba(74,53,91,0.55), transparent 65%)" }}
+          style={{ background: "radial-gradient(ellipse at 50% 40%, rgba(74,53,91,0.6), transparent 70%)" }}
         />
 
         {items.slice(0, slots.length).map((w, i) => {
@@ -190,7 +204,37 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
           );
         })}
 
-        <div data-headline className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-6 text-center">
+        <div data-intro className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-6 pb-16 pt-28 text-center">
+          <p className="eyebrow mb-6 text-mauve">
+            {salon.name} &middot; {salon.address.city}
+          </p>
+          <h1 className="font-serif text-[clamp(3rem,9vw,8rem)] font-light leading-[0.95] [text-shadow:0_2px_30px_rgba(34,17,47,0.7)]">
+            {salon.tagline}
+            <br />
+            <em className="font-normal text-petal">in {salon.address.city}</em>
+          </h1>
+          <p className="mt-8 max-w-md text-ivoria/80">
+            Nail art and nail care. Choose your services, pick a time and reserve your slot online with a small deposit.
+          </p>
+          <div className="pointer-events-auto mt-10 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/book"
+              className="rounded-full bg-petal px-9 py-4 text-xs uppercase tracking-[0.25em] text-night transition hover:bg-ivoria focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivoria active:scale-95"
+            >
+              Book an Appointment
+            </Link>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-ivoria/60 px-7 py-4 text-xs uppercase tracking-[0.25em] text-ivoria transition hover:bg-ivoria hover:text-night focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ivoria active:scale-95"
+            >
+              Book on WhatsApp
+            </a>
+          </div>
+        </div>
+
+        <div data-headline className="pointer-events-none invisible absolute inset-0 z-30 flex flex-col items-center justify-center px-6 text-center opacity-0">
           <p className="eyebrow mb-6 text-mauve">Selected work</p>
           <h2 className="font-serif text-[clamp(3rem,9vw,8rem)] font-light leading-[0.95] text-ivoria [text-shadow:0_2px_30px_rgba(34,17,47,0.7)]">
             Art you can <em className="font-normal text-petal">wear</em>,
@@ -202,7 +246,7 @@ export default function ScrollHero({ items }: { items: WorkItem[] }) {
 
         {items.length > 0 && (
           <p data-hint className="eyebrow absolute bottom-6 left-1/2 z-30 -translate-x-1/2 text-mauve">
-            Keep scrolling
+            Scroll to explore
           </p>
         )}
       </div>

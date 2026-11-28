@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import HomeIntro from "@/components/home/HomeIntro";
 import ScrollHero from "@/components/home/ScrollHero";
 import ReelsCarousel from "@/components/home/ReelsCarousel";
 import { getHomeData, getSeo } from "@/lib/content";
@@ -19,8 +18,7 @@ export default async function Home() {
   const wa = waLink(info.whatsapp, `Hi ${info.name}! I'd like to book an appointment.`);
   return (
     <>
-      <HomeIntro whatsappHref={wa} />
-      <ScrollHero items={items} />
+      <ScrollHero items={items} whatsappHref={wa} />
       <ReelsCarousel reels={reels} />
       <section className="bg-ivoria px-5 py-28 text-center">
         <p className="eyebrow mb-4 text-mauve">Book your set</p>
