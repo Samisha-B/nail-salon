@@ -5,9 +5,10 @@ type Props = {
   value: string;
   label: string;
   message: string;
+  tone?: "default" | "danger";
 };
 
-export default function ConfirmButton({ action, value, label, message }: Props) {
+export default function ConfirmButton({ action, value, label, message, tone = "default" }: Props) {
   return (
     <form
       action={action}
@@ -16,7 +17,7 @@ export default function ConfirmButton({ action, value, label, message }: Props) 
       }}
     >
       <input type="hidden" name="value" value={value} />
-      <button type="submit" className="rounded-full border border-[#4A355B] px-4 py-1.5 text-xs text-[#4A355B] hover:bg-[#4A355B] hover:text-[#FFFCF4]">
+      <button type="submit" className={`btn btn-sm w-full ${tone === "danger" ? "btn-danger" : "btn-secondary"}`}>
         {label}
       </button>
     </form>

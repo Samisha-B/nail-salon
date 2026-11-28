@@ -6,7 +6,7 @@ import { inr } from "@/lib/format";
 import { istDayStart, istToday } from "@/lib/booking/slots";
 import { Badge, Notice, PageHeader, Stat } from "@/components/admin/ui";
 import ConfirmButton from "./ConfirmButton";
-import { markCompleted, markNoShow, ownerCancel, reschedule, retryRefund } from "./actions";
+import { dismissPayment, markCompleted, markNoShow, ownerCancel, reschedule, retryRefund } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,7 @@ const MESSAGES: Record<string, { text: string; good: boolean }> = {
   not_allowed: { text: "This booking cannot be cancelled.", good: false },
   refund_ok: { text: "Refund sent.", good: true },
   refund_failed: { text: "The refund did not go through. The reason is shown under Needs attention.", good: false },
+  dismissed: { text: "Removed from Needs attention. No money was sent.", good: true },
   completed: { text: "Marked as completed.", good: true },
   no_show: { text: "Marked as no-show.", good: true },
   not_allowed_status: { text: "Only confirmed bookings can be changed.", good: false },
@@ -138,10 +139,13 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
 
         {attention.length > 0 && (
           <section className="mb-8 rounded-2xl border border-petal bg-petal/15 p-5">
-            <h2 className="mb-3 font-serif text-xl font-medium">Needs attention</h2>
+            <h2 className="font-serif text-xl font-medium">Needs attention</h2>
+            <p className="mb-4 mt-1 text-sm text-plum/70">
+              Retry sends the refund again. Dismiss removes the item without sending any money, for old test payments or refunds you already handled in the Razorpay dashboard.
+            </p>
             <ul className="space-y-4">
               {attention.map((a) => (
-                <li key={a.id} className="text-sm">
+                <li key={a.id} className="rounded-xl bg-white/70 p-4 text-sm">
                   <p>
                     <strong>{a.name}</strong> ({a.phone}), {when(a.startAt)}:{" "}
                     {a.status === "refund_pending" && "booking cancelled, refund not sent yet."}
@@ -149,11 +153,18 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     {a.status === "mismatch" && "payment amount did not match. Check the payment in the Razorpay dashboard."}
                   </p>
                   {a.refundStatus?.startsWith("error:") && <p className="mt-1 break-words text-xs opacity-70">Last refund attempt: {a.refundStatus.slice(7)}</p>}
-                  {a.status !== "mismatch" && (
-                    <div className="mt-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {a.status !== "mismatch" && (
                       <ConfirmButton action={retryRefund} value={a.id} label="Retry refund" message="Send this refund now?" />
-                    </div>
-                  )}
+                    )}
+                    <ConfirmButton
+                      action={dismissPayment}
+                      value={a.id}
+                      label="Dismiss"
+                      tone="danger"
+                      message={`Remove this from Needs attention? No refund will be sent. Only do this for an old test payment or a refund you already handled in Razorpay (${a.name}, ${inr(a.amountPaise)}).`}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

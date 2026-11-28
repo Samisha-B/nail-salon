@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin";
 import { audit } from "@/lib/audit";
+import { payments } from "@/db/schema";
 import { cancelBooking, retryPendingRefund } from "@/lib/payments/cancel";
 import { issueRefund } from "@/lib/payments/settle";
 import { BookingError } from "@/lib/booking/load";
@@ -49,6 +51,27 @@ export async function retryRefund(formData: FormData) {
   }
   revalidatePath("/admin/bookings");
   redirect(`/admin/bookings?msg=${ok ? "refund_ok" : "refund_failed"}`);
+}
+
+// Removes an item from "Needs attention" without sending any money. For old test payments, or refunds already
+// handled by hand in the Razorpay dashboard. The payment row is kept (status becomes "resolved") and the change is audited.
+export async function dismissPayment(formData: FormData) {
+  const admin = await requireAdmin();
+  const paymentId = z.uuid().parse(formData.get("value"));
+  const { db, close } = getDb();
+  try {
+    const rows = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
+    const row = rows[0];
+    if (row && ["refund_pending", "needs_refund", "mismatch"].includes(row.status)) {
+      await db.update(payments).set({ status: "resolved" }).where(eq(payments.id, paymentId));
+      await audit(db, admin.id, "dismiss_payment", "payment", paymentId, { from: row.status, amountPaise: row.amountPaise, refundedPaise: row.refundedPaise, refundStatus: row.refundStatus });
+    }
+  } finally {
+    await close();
+  }
+  revalidatePath("/admin/bookings");
+  revalidatePath("/admin");
+  redirect("/admin/bookings?msg=dismissed");
 }
 
 async function markStatus(formData: FormData, status: "completed" | "no_show") {
