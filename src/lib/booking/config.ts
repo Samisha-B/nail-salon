@@ -4,4 +4,7 @@ export const BOOKING = {
   leadMin: 60,
   maxAdvanceDays: 60,
   holdMinutes: 10,
+  maxLiveHoldsPerPhone: 2,
+  maxHoldsPerPhonePerHour: 5,
+  minDepositPaise: 100, // Razorpay minimum is Rs 1
 } as const;
