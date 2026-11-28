@@ -1,18 +1,14 @@
 # nail-salon
 
-Premium nail salon booking website (Next.js + Supabase + Prisma + Razorpay on Cloudflare Workers).
+Premium nail salon booking website (Next.js + Supabase Postgres + Drizzle + Razorpay on Cloudflare Workers).
 
-## Phase 0: Prisma + Cloudflare compatibility check
+## Phase 0: database + Cloudflare compatibility check
 
-Do not build the full app until every check below passes.
+Prisma 7 failed on Workers (WASM CompileError), so this project uses Drizzle ORM.
 
-1. `npm install`
-2. Copy `.env.example` to `.env` and fill both URLs (Supabase > Connect > pooler strings).
-3. `npx prisma migrate dev --name init` (creates the `ConnectivityCheck` table).
-4. `npm run dev`, then open `/api/health`.
-5. Copy `.dev.vars.example` to `.dev.vars`, run `npm run preview`, open `/api/health` (this uses the real Workers runtime).
-6. Add the secret and deploy: `npx wrangler secret put DATABASE_URL`, then `npm run deploy`.
-7. On the deployed URL: GET `/api/health` (read), `curl -X POST <url>/api/health` (write), and repeat a few times to check pooling.
-8. Break `DATABASE_URL` on purpose once and confirm you get a clean `{ok:false}` 500 response.
-
-If it fails, send me the exact error and I will switch to Drizzle or the Supabase client (same Postgres schema).
+1. Node 22+, then `npm install`.
+2. `.env` needs `DATABASE_URL` (transaction pooler, port 6543) and `DIRECT_URL` (session pooler, port 5432). Use a letters-and-numbers password.
+3. `npm run db:generate` then `npm run db:migrate` (creates `connectivity_check`).
+4. `npm run dev`, open `/api/health`.
+5. Put only `DATABASE_URL=...` in `.dev.vars`, run `npm run preview`, test GET and POST on http://127.0.0.1:8787/api/health.
+6. `npx wrangler login`, `npx wrangler secret put DATABASE_URL`, `npm run deploy`, and test GET and POST on the deployed URL.
